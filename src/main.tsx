@@ -73,11 +73,11 @@ import OpRoadAhead from "./pages/operator/RoadAhead.tsx";
 import { OperatorGuard } from "./components/operator/OperatorGuard.tsx";
 import { applyRobotsMeta } from "./hooks/use-page-meta";
 
-// This is the public Convex endpoint associated with the current Freebuff
-// project. It is not a migration target and contains no secret credential.
-// Freebuff overrides it with VITE_CONVEX_URL when it builds the project;
-// the fallback keeps a manually uploaded Hostinger bundle connected.
-const FREEBUFF_CONVEX_URL = "https://lovely-koala-228.convex.cloud";
+// Production Convex endpoint for Star Force Base 1198. It is a public URL and
+// contains no secret credential. Freebuff can override it with VITE_CONVEX_URL
+// when it builds the project; the fallback keeps a manually uploaded Hostinger
+// bundle connected to production.
+const FREEBUFF_CONVEX_URL = "https://fabulous-hawk-161.convex.cloud";
 const CONVEX_URL =
   (import.meta.env.VITE_CONVEX_URL as string | undefined)?.trim() ||
   FREEBUFF_CONVEX_URL;
