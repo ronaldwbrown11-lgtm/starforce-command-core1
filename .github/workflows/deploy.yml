@@ -26,23 +26,23 @@ jobs:
       - name: Build
         run: bun run build:ci
         env:
-          VITE_CONVEX_URL: ${{ vars.VITE_CONVEX_URL }}
+          VITE_CONVEX_URL: https://fabulous-hawk-161.convex.cloud
 
       - name: Inject Convex URL into static embed card
         env:
-          VITE_CONVEX_URL: ${{ vars.VITE_CONVEX_URL }}
+          VITE_CONVEX_URL: https://fabulous-hawk-161.convex.cloud
         run: |
           if [ ! -f dist/embed.html ]; then
             echo "dist/embed.html missing — /embed/story/* would 404"
             exit 1
           fi
-          URL="${VITE_CONVEX_URL:-https://lovely-koala-228.convex.cloud}"
+          URL="${VITE_CONVEX_URL:-https://fabulous-hawk-161.convex.cloud}"
           sed -i "s|__CONVEX_URL__|${URL}|g" dist/embed.html
           echo "embed.html queries ${URL}"
 
       - name: Refresh live sitemap
         env:
-          VITE_CONVEX_URL: ${{ vars.VITE_CONVEX_URL }}
+          VITE_CONVEX_URL: https://fabulous-hawk-161.convex.cloud
         run: |
           CONVEX_SITE_URL="${VITE_CONVEX_URL/.convex.cloud/.convex.site}"
           if curl -fsSL --max-time 20 "$CONVEX_SITE_URL/sitemap.xml" -o dist/sitemap.xml; then
