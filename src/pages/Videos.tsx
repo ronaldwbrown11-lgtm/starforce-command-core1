@@ -48,11 +48,11 @@ function embedUrl(url: string): { kind: "embed"; src: string } | { kind: "video"
   return null;
 }
 
-function Player({ url, title, directVideo }: { url: string; title: string; directVideo?: boolean }) {
+export function Player({ url, title, directVideo, autoPlay }: { url: string; title: string; directVideo?: boolean; autoPlay?: boolean }) {
   // Operator-uploaded files (Convex storage URLs) are always direct video.
   if (directVideo) {
     return (
-      <video src={url} controls preload="metadata" className="absolute inset-0 h-full w-full object-contain bg-black" />
+      <video src={url} controls autoPlay={autoPlay} preload="metadata" className="absolute inset-0 h-full w-full object-contain bg-black" />
     );
   }
   const parsed = embedUrl(url);
@@ -66,9 +66,12 @@ function Player({ url, title, directVideo }: { url: string; title: string; direc
     );
   }
   if (parsed.kind === "embed") {
+    const src = autoPlay
+      ? `${parsed.src}${parsed.src.includes("?") ? "&" : "?"}autoplay=1`
+      : parsed.src;
     return (
       <iframe
-        src={parsed.src}
+        src={src}
         title={title}
         className="absolute inset-0 h-full w-full"
         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
@@ -77,7 +80,7 @@ function Player({ url, title, directVideo }: { url: string; title: string; direc
     );
   }
   return (
-    <video src={parsed.src} controls preload="metadata" className="absolute inset-0 h-full w-full object-contain bg-black" />
+    <video src={parsed.src} controls autoPlay={autoPlay} preload="metadata" className="absolute inset-0 h-full w-full object-contain bg-black" />
   );
 }
 

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import {
@@ -26,6 +27,7 @@ import {
 } from "@/components/uf";
 import { ScrollReveal, ScaleReveal } from "@/hooks/use-scroll-reveal";
 import { LiveCommandStrip } from "@/components/widgets/LiveCommandStrip";
+import { Player } from "@/pages/Videos";
 import { VOICE } from "@/lib/voice";
 import { REVIEWS, reviewAggregate } from "@/lib/reviews";
 import goldPlateUrl from "@/assets/gold-plate-texture.jpg";
@@ -210,6 +212,10 @@ export default function Home() {
   const fleetReports = useQuery(api.content.listFleetReports, { limit: 1 });
   const latestWings = useQuery(api.starfighters.latestWingsEarner, {});
   const wingsSettings = useQuery(api.wings.getWingsSettings, {});
+
+  // Home "Now Playing" card: the play button plays the video inline instead of
+  // sending the viewer to the Transmissions page.
+  const [playingId, setPlayingId] = useState<string | null>(null);
 
   const primaryStory = featuredStories?.[0] ?? null;
   const secondaryStory = featuredStories?.[1] ?? null;
@@ -401,52 +407,92 @@ export default function Home() {
                 className="rounded-md border border-[color:var(--uf-border)] overflow-hidden relative"
                 aria-label={`Now playing: ${videoLineup.nowPlaying.title}`}
               >
-                <div
-                  className="aspect-video relative"
-                  aria-hidden
-                >
-                  {videoLineup.nowPlaying.coverUrl ? (
-                    <img
-                      src={videoLineup.nowPlaying.coverUrl}
-                      alt=""
-                      className="absolute inset-0 w-full h-full object-cover"
-                    />
-                  ) : (
+                {(() => {
+                  const np = videoLineup.nowPlaying;
+                  const url = np.fileUrl ?? np.videoUrl ?? null;
+                  const isAudio = !!np.audioUrl;
+                  const playHere = !!url && !isAudio;
+                  const isPlaying = playHere && playingId === np._id;
+                  return (
                     <div
-                      className="absolute inset-0"
-                      style={{
-                        background:
-                          "linear-gradient(135deg, rgba(255,61,242,0.22), rgba(0,229,255,0.22))",
-                      }}
-                    />
-                  )}
-                  <Link
-                    to="/videos"
-                    className="absolute inset-0 grid place-items-center focus:outline-none"
-                    aria-label="Play broadcast on the channel"
-                  >
-                    <span
-                      className="inline-flex items-center justify-center h-16 w-16 rounded-full transition-transform hover:scale-110"
-                      style={{
-                        background: "rgba(0, 16, 24, 0.65)",
-                        boxShadow:
-                          "0 0 0 1px rgba(0,229,255,0.45), 0 0 24px rgba(0,229,255,0.35)",
-                      }}
+                      className="aspect-video relative"
+                      aria-hidden={isPlaying ? undefined : true}
                     >
-                      <Play className="h-7 w-7 text-uf-cyan" />
-                    </span>
-                  </Link>
-                  <span
-                    className="absolute top-4 left-4 text-[10px] uppercase tracking-[0.18em] text-white"
-                    style={{
-                      background: "rgba(0,0,0,0.55)",
-                      padding: "6px 12px",
-                      borderRadius: 999,
-                    }}
-                  >
-                    Now Playing
-                  </span>
-                </div>
+                      {isPlaying ? (
+                        <Player
+                          url={url!}
+                          title={np.title}
+                          directVideo={!!np.fileUrl}
+                          autoPlay
+                        />
+                      ) : (
+                        <>
+                          {np.coverUrl ? (
+                            <img
+                              src={np.coverUrl}
+                              alt=""
+                              className="absolute inset-0 w-full h-full object-cover"
+                            />
+                          ) : (
+                            <div
+                              className="absolute inset-0"
+                              style={{
+                                background:
+                                  "linear-gradient(135deg, rgba(255,61,242,0.22), rgba(0,229,255,0.22))",
+                              }}
+                            />
+                          )}
+                          {playHere ? (
+                            <button
+                              type="button"
+                              onClick={() => setPlayingId(np._id)}
+                              className="absolute inset-0 grid place-items-center focus:outline-none"
+                              aria-label={`Play ${np.title}`}
+                            >
+                              <span
+                                className="inline-flex items-center justify-center h-16 w-16 rounded-full transition-transform hover:scale-110"
+                                style={{
+                                  background: "rgba(0, 16, 24, 0.65)",
+                                  boxShadow:
+                                    "0 0 0 1px rgba(0,229,255,0.45), 0 0 24px rgba(0,229,255,0.35)",
+                                }}
+                              >
+                                <Play className="h-7 w-7 text-uf-cyan" />
+                              </span>
+                            </button>
+                          ) : (
+                            <Link
+                              to="/videos"
+                              className="absolute inset-0 grid place-items-center focus:outline-none"
+                              aria-label="Play broadcast on the channel"
+                            >
+                              <span
+                                className="inline-flex items-center justify-center h-16 w-16 rounded-full transition-transform hover:scale-110"
+                                style={{
+                                  background: "rgba(0, 16, 24, 0.65)",
+                                  boxShadow:
+                                    "0 0 0 1px rgba(0,229,255,0.45), 0 0 24px rgba(0,229,255,0.35)",
+                                }}
+                              >
+                                <Play className="h-7 w-7 text-uf-cyan" />
+                              </span>
+                            </Link>
+                          )}
+                          <span
+                            className="absolute top-4 left-4 text-[10px] uppercase tracking-[0.18em] text-white"
+                            style={{
+                              background: "rgba(0,0,0,0.55)",
+                              padding: "6px 12px",
+                              borderRadius: 999,
+                            }}
+                          >
+                            Now Playing
+                          </span>
+                        </>
+                      )}
+                    </div>
+                  );
+                })()}
                 <div className="p-6">
                   <h3 className="text-2xl font-semibold">
                     {videoLineup.nowPlaying.title}
