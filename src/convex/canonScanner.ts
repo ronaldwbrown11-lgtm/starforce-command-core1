@@ -15,6 +15,72 @@ import {
   type SubmissionAttachment,
 } from "./canonScannerHelpers";
 import { readProviderUsage, estimateCostUsd } from "./aiCost";
+import { docKindFor, extractDocumentText } from "./docExtract";
+import type { CanonLibraryFile } from "./canonFiles";
+
+// ---- Canon library files (approved Lore Library attachments) -------------
+//
+// The database corpus (canonScannerHelpers.getCanonCorpus) carries titles and
+// descriptions. Uploaded PDF / DOCX / text files carry the full document, so
+// the scan fetches and extracts them here and puts that text at the front of
+// the canon. Budgets keep the prompt bounded.
+const MAX_FILE_CHARS = 40000;
+const MAX_TOTAL_FILE_CHARS = 60000;
+const MAX_CANON_CHARS = 120000;
+
+async function readCanonFileText(
+  ctx: ActionCtx,
+  file: CanonLibraryFile,
+): Promise<{ text?: string; note?: string }> {
+  const kind = docKindFor(file.mimeType, file.fileName);
+  if (!kind) {
+    return {
+      note: `file "${file.fileName}" (${file.mimeType || "unknown type"}) is not a text document — description only`,
+    };
+  }
+  try {
+    const url = await ctx.storage.getUrl(file.storageId);
+    if (!url) return { note: `file "${file.fileName}" could not be resolved` };
+    const res = await fetch(url);
+    if (!res.ok) {
+      return { note: `file "${file.fileName}" failed to load (HTTP ${res.status})` };
+    }
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    const text = await extractDocumentText(kind, bytes);
+    if (!text) return { note: `file "${file.fileName}" had no extractable text` };
+    return { text };
+  } catch (e) {
+    return {
+      note: `file "${file.fileName}" text extraction failed: ${
+        e instanceof Error ? e.message.slice(0, 200) : "unknown error"
+      }`,
+    };
+  }
+}
+
+async function buildLibraryFileCorpus(ctx: ActionCtx): Promise<string> {
+  const files = await ctx.runQuery(internal.canonFiles.libraryFiles, {});
+  if (!files.length) return "";
+  const blocks: string[] = [];
+  let budget = MAX_TOTAL_FILE_CHARS;
+  for (const f of files) {
+    if (budget <= 0) break;
+    const out = await readCanonFileText(ctx, f);
+    if (out.text) {
+      const trimmed = out.text.slice(0, Math.min(MAX_FILE_CHARS, budget));
+      budget -= trimmed.length;
+      console.log(
+        `[canon] read ${f.fileName} (${out.text.length} chars, used ${trimmed.length})`,
+      );
+      blocks.push(`### ${f.title} — ${f.fileName}\n${trimmed}`);
+    } else {
+      console.log(`[canon] skipped ${f.fileName}: ${out.note}`);
+      blocks.push(`### ${f.title} — ${out.note}`);
+    }
+  }
+  if (!blocks.length) return "";
+  return `CANON FILE TEXT (uploaded Lore Library documents, full text)\n==========================================================\n${blocks.join("\n\n")}`;
+}
 
 // Manuscripts we can read directly as text in the Node runtime. Binary
 // formats (PDF / DOC / DOCX) are left for the operator to open manually —
@@ -95,6 +161,13 @@ export const scanSubmission = action({
 
     // ---- build canon corpus + prompt -------------------------------------
     const corpus = await ctx.runQuery(internal.canonScannerHelpers.getCanonCorpus, {});
+    // Uploaded PDF / DOCX / text lore files add their full text to the canon,
+    // ahead of the database summary.
+    const fileCorpus = await buildLibraryFileCorpus(ctx);
+    const fullCorpus = [fileCorpus, corpus]
+      .filter(Boolean)
+      .join("\n\n")
+      .slice(0, MAX_CANON_CHARS);
 
     // Read any attached manuscript so the scanner reviews the actual text,
     // not just the excerpt/description. Binary formats get an explicit note.
@@ -112,7 +185,7 @@ export const scanSubmission = action({
       .join("\n\n");
 
     const userPrompt = buildUserPrompt({
-      corpus,
+      corpus: fullCorpus,
       title: submission.title,
       meta: submission.meta,
       text: scannableText,
