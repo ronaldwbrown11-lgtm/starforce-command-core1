@@ -383,7 +383,10 @@ export default function Home() {
         <ScrollReveal>
           <SectionHeader
             eyebrow="Featured Video"
-            title="Live broadcast — sector Sol system-Gemini."
+            title={
+              videoLineup?.nowPlaying?.title ??
+              "Live broadcast — sector Sol system-Gemini."
+            }
             icon={<Play className="h-4 w-4" />}
             action={
               <Link to="/videos" className="uf-btn uf-btn--ghost">
