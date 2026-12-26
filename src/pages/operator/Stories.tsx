@@ -16,6 +16,7 @@ import {
   FileText,
   Loader2,
   StickyNote,
+  Trash2,
   User,
 } from "lucide-react";
 
@@ -161,7 +162,10 @@ function ManuscriptLink({
 
 export default function OperatorStoryApproval() {
   const items = useQuery(api.operator.storyApprovalQueue, { limit: 25 });
+  const allStories = useQuery(api.storyAdmin.storyAdminList, { limit: 200 });
   const act = useMutation(api.operator.storyApprovalAction);
+  const removeStory = useMutation(api.storyAdmin.deleteStory);
+  const [deleting, setDeleting] = useState<string | null>(null);
   const [pending, setPending] = useState<string | null>(null);
   const [reading, setReading] = useState<string | null>(null);
   const [notesOpen, setNotesOpen] = useState<string | null>(null);
@@ -404,6 +408,78 @@ export default function OperatorStoryApproval() {
           })}
         </ul>
       )}
+
+      <section className="mt-10">
+        <span className="uf-eyebrow">Archive</span>
+        <h2 className="text-xl font-semibold mt-1 mb-1">All stories</h2>
+        <p className="text-uf-muted text-sm mb-4">
+          Every story in the archive, including published ones. Delete removes the
+          story from the site for good.
+        </p>
+        {allStories === undefined ? (
+          <div className="uf-skeleton" style={{ height: 120 }} />
+        ) : allStories.length === 0 ? (
+          <HoloCard>
+            <div className="uf-empty">No stories in the archive.</div>
+          </HoloCard>
+        ) : (
+          <ul className="flex flex-col gap-2 list-none p-0 m-0">
+            {allStories.map((s) => (
+              <li key={s._id}>
+                <HoloCard>
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-base font-semibold truncate">{s.title}</p>
+                      <p className="text-uf-muted text-xs flex items-center gap-2 mt-1">
+                        <StatusPill
+                          variant={s.status === "published" ? "success" : "default"}
+                        >
+                          {s.status}
+                        </StatusPill>
+                        {s.status === "published" ? (
+                          <a
+                            href={`/stories/${s.slug}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-uf-cyan hover:underline"
+                          >
+                            View
+                          </a>
+                        ) : null}
+                      </p>
+                    </div>
+                    <NeonButton
+                      variant="danger"
+                      disabled={deleting === s._id}
+                      onClick={async () => {
+                        if (
+                          !window.confirm(
+                            `Delete "${s.title}"? This removes it from the site for good.`,
+                          )
+                        ) {
+                          return;
+                        }
+                        setDeleting(s._id);
+                        try {
+                          await removeStory({ id: s._id });
+                          toast.success("Story deleted.");
+                        } catch {
+                          toast.error("Delete failed.");
+                        } finally {
+                          setDeleting(null);
+                        }
+                      }}
+                    >
+                      <Trash2 className="h-4 w-4 mr-1.5" aria-hidden />
+                      Delete
+                    </NeonButton>
+                  </div>
+                </HoloCard>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </OperatorShell>
   );
 }
