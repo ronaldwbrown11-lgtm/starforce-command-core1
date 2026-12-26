@@ -234,12 +234,16 @@ export const archiveLore = mutation({
     ]);
     const existing = await ctx.db.get(args.id);
     if (!existing) throw new Error("Not found.");
-    // Soft-archive: clear featured flag (preserves the document so deep
-    // links + audit history still resolve).
-    await ctx.db.patch(args.id, {
-      featured: false,
-      featuredOrder: undefined,
-    });
+    // Delete the entry. The old soft-archive only cleared the featured flag,
+    // so the row stayed in public lore lists and its detail page.
+    if (existing.coverStorageId) {
+      try {
+        await ctx.storage.delete(existing.coverStorageId);
+      } catch {
+        // Storage cleanup is best-effort — the row delete is what matters.
+      }
+    }
+    await ctx.db.delete(args.id);
     await ctx.db.insert("auditLog", {
       actorId: me,
       action: "lore.archive",
@@ -321,10 +325,17 @@ export const archiveTransmission = mutation({
     ]);
     const existing = await ctx.db.get(args.id);
     if (!existing) throw new Error("Not found.");
-    await ctx.db.patch(args.id, {
-      featured: false,
-      featuredOrder: undefined,
-    });
+    // Delete the transmission. The old soft-archive only cleared the featured
+    // flag, so the row stayed on the public Videos page.
+    for (const storageId of [existing.fileStorageId, existing.coverStorageId]) {
+      if (!storageId) continue;
+      try {
+        await ctx.storage.delete(storageId);
+      } catch {
+        // Storage cleanup is best-effort — the row delete is what matters.
+      }
+    }
+    await ctx.db.delete(args.id);
     await ctx.db.insert("auditLog", {
       actorId: me,
       action: "transmission.archive",
