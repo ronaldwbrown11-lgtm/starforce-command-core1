@@ -15,14 +15,17 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 // never reaches the API — an untrimmed "openai/gpt-oss-120b\n" makes Groq
 // answer HTTP 404 model_not_found. Shared by canonScanner, aiAssistant,
 // and signalForge.
+const envTrim = (s: string | undefined) =>
+  (s ?? "").trim().replace(/^['"]|['"]$/g, "");
+
 export const BASE_URL =
-  process.env.CANON_SCANNER_BASE_URL?.trim() ||
+  envTrim(process.env.CANON_SCANNER_BASE_URL) ||
   "https://api.groq.com/openai/v1";
 // Groq decommissioned llama-3.3-70b-versatile on 2026-08-16 (free/dev
 // tiers). Per Groq's deprecation notice, the recommended replacement is
 // openai/gpt-oss-120b (qwen/qwen3.6-27b is the lighter alternative).
 export const MODEL =
-  process.env.CANON_SCANNER_MODEL?.trim() || "openai/gpt-oss-120b";
+  envTrim(process.env.CANON_SCANNER_MODEL) || "openai/gpt-oss-120b";
 
 const VERDICTS = ["canon", "conflict", "needs_review"] as const;
 type Verdict = (typeof VERDICTS)[number];
@@ -256,7 +259,7 @@ export const getSubmissionText = internalQuery({
  * or an image plate. Lore entries and published stories follow as supporting
  * canon. Built fresh on every scan, so approving new lore adds it at once.
  */
-export const CANON_CORPUS_CHAR_CAP = 60000;
+export const CANON_CORPUS_CHAR_CAP = 300000;
 
 export const getCanonCorpus = internalQuery({
   args: {},
@@ -304,7 +307,7 @@ export const getCanonCorpus = internalQuery({
       ]
         .filter((x): x is string => Boolean(x))
         .join(" · ");
-      const desc = clean(item.description, 1200);
+      const desc = clean(item.description, 4000);
       sections[idx].lines.push(
         `- ${item.title}${meta ? ` [${meta}]` : ""}${desc ? ` — ${desc}` : ""}`,
       );
@@ -321,7 +324,7 @@ export const getCanonCorpus = internalQuery({
         .filter((x): x is string => Boolean(x))
         .join(" · ");
       sections[4].lines.push(
-        `- ${e.title}${meta ? ` [${meta}]` : ""} — ${clean(e.excerpt, 1000)}`,
+        `- ${e.title}${meta ? ` [${meta}]` : ""} — ${clean(e.excerpt, 2000)}`,
       );
     }
 
@@ -334,7 +337,7 @@ export const getCanonCorpus = internalQuery({
         .filter((x): x is string => Boolean(x))
         .join(" · ");
       sections[5].lines.push(
-        `- ${s.title}${meta ? ` [${meta}]` : ""} — ${clean(s.excerpt, 1000)}`,
+        `- ${s.title}${meta ? ` [${meta}]` : ""} — ${clean(s.excerpt, 2000)}`,
       );
     }
 
