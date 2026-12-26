@@ -154,7 +154,9 @@ export const storyBySlug = query({
       .query("stories")
       .withIndex("by_slug", (q) => q.eq("slug", slug))
       .first();
-    if (!story) return null;
+    // Only published stories are public. Draft, in-review, approved and
+    // archived rows must not render at their URL (or in embeds).
+    if (!story || story.status !== "published") return null;
     // Join the author for the byline card (name, rank, badge rack).
     const author = story.authorId ? await ctx.db.get(story.authorId) : null;
     return {
