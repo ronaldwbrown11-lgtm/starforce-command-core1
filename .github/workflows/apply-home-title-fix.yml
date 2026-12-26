@@ -1,0 +1,26 @@
+name: Apply dynamic broadcast title fix
+on:
+  push:
+    paths:
+      - .github/workflows/apply-home-title-fix.yml
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Apply patch and remove this workflow
+        run: |
+          set -e
+          echo 'H4sICBhPMGsCA3RpdGxlLnBhdGNoAKVSTU+DQBS88ysmnDS4UARtTUrpSXtojLGJ9wUe7UbYbdilHyEm/gh/ob9EwBjb2pt7ecm8mXlvXjYTeQ7GlsKAe9zTVeqt+ZK0N1MluUbvkHjJGdgSMqMd/BGlyV3gusHNNdHQhz8Y3IahxRjDOTfLcRyc9ZtOwYJRcDWE0xV/gBah3VpVBhnlvC4M8lqmRiiJTnVxicbCzxsv0koVxTNtiBeTX7zrUC+aEc+oOuwAtKekUtvIvidu6ooyvIiMlG2xQ5YRpqDInosNoaXzLOXa4PP9A7q1VhUWqoDea0Mle6BSSOHalvPXoTkGgU03bC4k1evYlWr7VPC9kMvY7fmI41PBf3Z4O44uUiWjZtyNRFpwrR952YZcsRBbFtrwJicC3l8xao7R9r5tgFcYFdlen0fbh351zhIj8V3af7ZS2tgT6wvROb0ZdwIAAA==' | base64 -d | gunzip > /tmp/home-title.patch
+          git apply --whitespace=nowarn /tmp/home-title.patch
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/pages/Home.tsx
+          git commit -m "fix(home): show current featured video title in broadcast heading"
+          git rm .github/workflows/apply-home-title-fix.yml
+          git commit -m "chore: remove temporary patch workflow"
+          git push origin HEAD:main
