@@ -1034,6 +1034,17 @@ const schema = defineSchema(
       .index("by_user", ["userId"])
       .index("by_surface", ["surface"]),
 
+    // Cached vision readings of canon images (maps, plates, scans). One row
+    // per stored image file, so a slow free-tier vision read happens once
+    // and later canon scans reuse the text.
+    canonImageReadings: defineTable({
+      storageId: v.id("_storage"),
+      fileName: v.string(),
+      text: v.string(),
+      model: v.string(),
+      createdAt: v.number(),
+    }).index("by_storage", ["storageId"]),
+
     // Site appearance — operator-controlled background imagery.
     // Single row keyed by `key === "main"` (singleton).
     siteAppearance: defineTable({

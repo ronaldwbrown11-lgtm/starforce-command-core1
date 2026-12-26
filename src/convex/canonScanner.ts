@@ -71,6 +71,100 @@ function visionConfig(fallbackKey: string): VisionConfig | null {
   return { apiKey, baseUrl, model };
 }
 
+// Output budget for one image reading. Vision models that "think" first
+// need room for the reasoning plus the transcription, so this is larger
+// than the text scan's budget.
+const VISION_MAX_TOKENS = 6000;
+const VISION_MAX_BYTES = 20_000_000;
+const VISION_ATTEMPTS = 3;
+const VISION_RETRY_DELAYS_MS = [2000, 5000];
+const VISION_TIMEOUT_MS = 90_000;
+
+// Extra free vision models tried, in order, when the configured model fails
+// (for example when its provider has an outage or an upstream rate limit).
+// Only used for OpenRouter, where these model ids are free.
+const OPENROUTER_VISION_FALLBACKS = [
+  "particle-ai/particle-1:free",
+  "google/gemma-4-31b-it:free",
+];
+
+function visionModels(config: VisionConfig): string[] {
+  const models = [config.model];
+  if (config.baseUrl.includes("openrouter.ai")) {
+    for (const m of OPENROUTER_VISION_FALLBACKS) {
+      if (!models.includes(m)) models.push(m);
+    }
+  }
+  return models;
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+async function callVisionModel(
+  config: VisionConfig,
+  model: string,
+  imageUrl: string,
+): Promise<{ text?: string; error?: string; retryable?: boolean }> {
+  try {
+    const apiRes = await fetch(`${config.baseUrl}/chat/completions`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${config.apiKey}`,
+      },
+      body: JSON.stringify({
+        model,
+        messages: [
+          {
+            role: "user",
+            content: [
+              { type: "text", text: IMAGE_PROMPT },
+              { type: "image_url", image_url: { url: imageUrl } },
+            ],
+          },
+        ],
+        temperature: 0.1,
+        max_tokens: VISION_MAX_TOKENS,
+      }),
+      signal: AbortSignal.timeout(VISION_TIMEOUT_MS),
+    });
+    if (!apiRes.ok) {
+      const errText = await apiRes.text().catch(() => "");
+      // 503 from a provider (for example Nvidia's safety screening being
+      // down) tends to persist, so move on to the next model instead of
+      // retrying. Rate limits and gateway errors are usually temporary.
+      return {
+        error: `HTTP ${apiRes.status}${errText ? `: ${errText.slice(0, 160)}` : ""}`,
+        retryable:
+          apiRes.status !== 503 && (apiRes.status === 429 || apiRes.status >= 500),
+      };
+    }
+    const data = (await apiRes.json()) as {
+      choices?: Array<{
+        message?: { content?: string };
+        finish_reason?: string;
+      }>;
+    };
+    const choice = data.choices?.[0];
+    const text = (choice?.message?.content ?? "").trim();
+    if (!text) {
+      // Do not retry an empty reading on the same model: a slow reasoning
+      // model can burn the whole output budget on hidden thinking and take
+      // a long time to do it. Move on to the next model instead.
+      return {
+        error: `empty reading (finish=${choice?.finish_reason ?? "unknown"})`,
+        retryable: false,
+      };
+    }
+    return { text };
+  } catch (e) {
+    return {
+      error: e instanceof Error ? e.message.slice(0, 160) : "unknown error",
+      retryable: true,
+    };
+  }
+}
+
 async function describeImage(
   ctx: ActionCtx,
   storageId: Id<"_storage">,
@@ -78,6 +172,16 @@ async function describeImage(
   mimeType: string,
   config: VisionConfig,
 ): Promise<{ text?: string; note?: string }> {
+  // Reuse a saved reading when the same image was already read before.
+  const cached = await ctx.runQuery(internal.canonScannerHelpers.imageReading, {
+    storageId,
+  });
+  if (cached?.text) {
+    console.log(`[canon] image "${fileName}" read from cache`);
+    return { text: cached.text.slice(0, MAX_IMAGE_CHARS) };
+  }
+
+  let imageUrl: string;
   try {
     const url = await ctx.storage.getUrl(storageId);
     if (!url) return { note: `image "${fileName}" could not be resolved` };
@@ -86,58 +190,57 @@ async function describeImage(
       return { note: `image "${fileName}" failed to load (HTTP ${res.status})` };
     }
     const bytes = new Uint8Array(await res.arrayBuffer());
-    // Small images go inline as a data URL; large ones are handed over as a
-    // plain HTTPS link so the JSON body stays under the provider's limit.
-    let imageUrl: string;
-    if (bytes.length <= 6_000_000) {
-      const mime = mimeType || "image/jpeg";
-      imageUrl = `data:${mime};base64,${Buffer.from(bytes).toString("base64")}`;
-    } else {
-      imageUrl = url;
-    }
-    const body = JSON.stringify({
-      model: config.model,
-      messages: [
-        {
-          role: "user",
-          content: [
-            { type: "text", text: IMAGE_PROMPT },
-            { type: "image_url", image_url: { url: imageUrl } },
-          ],
-        },
-      ],
-      temperature: 0.1,
-      max_tokens: 1600,
-    });
-    const apiRes = await fetch(`${config.baseUrl}/chat/completions`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${config.apiKey}`,
-      },
-      body,
-    });
-    if (!apiRes.ok) {
-      const errText = await apiRes.text().catch(() => "");
+    if (bytes.length > VISION_MAX_BYTES) {
       return {
-        note: `image "${fileName}" could not be read (HTTP ${apiRes.status}${
-          errText ? `: ${errText.slice(0, 160)}` : ""
-        })`,
+        note: `image "${fileName}" is too large to read (${Math.round(
+          bytes.length / 1_000_000,
+        )} MB, limit ${VISION_MAX_BYTES / 1_000_000} MB)`,
       };
     }
-    const data = (await apiRes.json()) as {
-      choices?: Array<{ message?: { content?: string } }>;
-    };
-    const text = (data.choices?.[0]?.message?.content ?? "").trim();
-    if (!text) return { note: `image "${fileName}" gave an empty reading` };
-    return { text: text.slice(0, MAX_IMAGE_CHARS) };
+    // Free vision endpoints only accept inline data URLs, not plain HTTPS
+    // links, so every image is sent as base64.
+    const mime = mimeType || "image/jpeg";
+    imageUrl = `data:${mime};base64,${Buffer.from(bytes).toString("base64")}`;
   } catch (e) {
     return {
-      note: `image "${fileName}" could not be read: ${
+      note: `image "${fileName}" could not be loaded: ${
         e instanceof Error ? e.message.slice(0, 160) : "unknown error"
       }`,
     };
   }
+
+  let lastNote = "unknown error";
+  for (const model of visionModels(config)) {
+    for (let attempt = 0; attempt < VISION_ATTEMPTS; attempt++) {
+      const out = await callVisionModel(config, model, imageUrl);
+      if (out.text) {
+        if (model !== config.model) {
+          console.log(
+            `[canon] image "${fileName}" read with fallback model ${model}`,
+          );
+        }
+        const text = out.text.slice(0, MAX_IMAGE_CHARS);
+        await ctx.runMutation(
+          internal.canonScannerHelpers.saveImageReading,
+          { storageId, fileName, text, model },
+        );
+        return { text };
+      }
+      lastNote = `${model}: ${out.error ?? "unknown error"}`;
+      console.log(
+        `[canon] image "${fileName}" attempt ${attempt + 1}/${VISION_ATTEMPTS} with ${model} failed: ${
+          out.error ?? "unknown error"
+        }`,
+      );
+      if (!out.retryable) break;
+      if (attempt < VISION_ATTEMPTS - 1) {
+        await sleep(VISION_RETRY_DELAYS_MS[attempt] ?? 12000);
+      }
+    }
+  }
+  return {
+    note: `image "${fileName}" could not be read (${lastNote})`,
+  };
 }
 
 // ---- Canon library files (approved Lore Library attachments) -------------
@@ -191,11 +294,17 @@ async function buildLibraryFileCorpus(
 ): Promise<string> {
   const files = await ctx.runQuery(internal.canonFiles.libraryFiles, {});
   if (!files.length) return "";
+  // Read all files at the same time so slow image readings (and their
+  // retries) overlap instead of adding up past the action time limit.
+  const results = await Promise.all(
+    files.map((f) => readCanonFileText(ctx, f, vision)),
+  );
   const blocks: string[] = [];
   let budget = MAX_TOTAL_FILE_CHARS;
-  for (const f of files) {
+  for (let i = 0; i < files.length; i++) {
     if (budget <= 0) break;
-    const out = await readCanonFileText(ctx, f, vision);
+    const f = files[i];
+    const out = results[i];
     if (out.text) {
       const trimmed = out.text.slice(0, Math.min(MAX_FILE_CHARS, budget));
       budget -= trimmed.length;
@@ -306,7 +415,10 @@ async function callCanonModel(
         { role: "user", content: userPrompt },
       ],
       temperature: 0.1,
-      max_tokens: 900,
+      // Reasoning models (e.g. nemotron-super-vl, particle-1) spend output
+      // tokens on hidden thinking before writing the JSON verdict, so the
+      // budget is much larger than the JSON itself needs.
+      max_tokens: 4000,
     }),
   });
 
@@ -318,13 +430,19 @@ async function callCanonModel(
   }
 
   const data = (await res.json()) as {
-    choices?: Array<{ message?: { content?: string } }>;
+    choices?: Array<{
+      message?: { content?: string; reasoning?: string };
+      finish_reason?: string;
+    }>;
   };
   const usage = readProviderUsage(data);
   const content = data.choices?.[0]?.message?.content ?? "";
   const parsed = extractJson(content);
   if (!parsed) {
-    throw new Error("Unparseable model response");
+    const finish = data.choices?.[0]?.finish_reason ?? "unknown";
+    throw new Error(
+      `Unparseable model response (finish=${finish}, content length=${content.length})`,
+    );
   }
   return { scan: normalizeVerdict(parsed), usage };
 }

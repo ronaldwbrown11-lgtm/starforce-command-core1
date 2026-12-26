@@ -380,6 +380,52 @@ export const recordCanonScan = internalMutation({
   },
 });
 
+/** Cached vision reading for a stored image (reused by later scans). */
+export const imageReading = internalQuery({
+  args: { storageId: v.id("_storage") },
+  handler: async (ctx, { storageId }) => {
+    const row = await ctx.db
+      .query("canonImageReadings")
+      .withIndex("by_storage", (q) => q.eq("storageId", storageId))
+      .first();
+    return row ? { text: row.text, model: row.model } : null;
+  },
+});
+
+/** Save a vision reading so the next canon scan does not re-read the image. */
+export const saveImageReading = internalMutation({
+  args: {
+    storageId: v.id("_storage"),
+    fileName: v.string(),
+    text: v.string(),
+    model: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const existing = await ctx.db
+      .query("canonImageReadings")
+      .withIndex("by_storage", (q) => q.eq("storageId", args.storageId))
+      .first();
+    const createdAt = Date.now();
+    if (existing) {
+      await ctx.db.patch(existing._id, {
+        fileName: args.fileName,
+        text: args.text,
+        model: args.model,
+        createdAt,
+      });
+    } else {
+      await ctx.db.insert("canonImageReadings", {
+        storageId: args.storageId,
+        fileName: args.fileName,
+        text: args.text,
+        model: args.model,
+        createdAt,
+      });
+    }
+    return { ok: true };
+  },
+});
+
 const OPERATOR_CAPS = [
   "operator",
   "senior_operator",
