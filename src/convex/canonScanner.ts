@@ -15,27 +15,154 @@ import {
   type SubmissionAttachment,
 } from "./canonScannerHelpers";
 import { readProviderUsage, estimateCostUsd } from "./aiCost";
-import { docKindFor, extractDocumentText } from "./docExtract";
+import { docKindFor, extractDocumentText, imageMimeFor } from "./docExtract";
 import type { CanonLibraryFile } from "./canonFiles";
 
-// ---- Canon library files (approved Lore Library attachments) -------------
+// ---- Budgets ------------------------------------------------------------
 //
-// The database corpus (canonScannerHelpers.getCanonCorpus) carries titles and
-// descriptions. Uploaded PDF / DOCX / text files carry the full document, so
-// the scan fetches and extracts them here and puts that text at the front of
-// the canon. Budgets keep the prompt bounded.
-const MAX_FILE_CHARS = 40000;
-const MAX_TOTAL_FILE_CHARS = 60000;
-const MAX_CANON_CHARS = 120000;
+// Much larger than the first version so full bible text fits. The text
+// model sees the whole corpus when the provider allows it; if the provider
+// rejects the request for size/rate limits, the scan retries with a
+// smaller slice instead of failing.
+const MAX_FILE_CHARS = 500000;
+const MAX_TOTAL_FILE_CHARS = 750000;
+const MAX_CANON_CHARS = 900000;
+const MAX_IMAGE_CHARS = 12000;
+const MAX_ATTACHMENT_CHARS = 200000;
+
+const trimEnv = (s: string | undefined) =>
+  (s ?? "").trim().replace(/^['"]|['"]$/g, "");
+
+// ---- Image reading (vision model, OpenAI-compatible) --------------------
+
+const IMAGE_PROMPT =
+  "You are reading an image from a Star Force Base 1198 lore library or a lore submission. " +
+  "First transcribe ALL visible text exactly as written — titles, headings, labels, map place names, " +
+  "numbers, captions and short notes. If the text is tiny or partly cut off, transcribe what is clear. " +
+  "Then describe the picture briefly: subject, layout, symbols or insignia, and colours. " +
+  "Plain text only. Do not use markdown. Do not invent anything that is not in the image.";
+
+type VisionConfig = {
+  apiKey: string;
+  baseUrl: string;
+  model: string;
+};
+
+function visionConfig(fallbackKey: string): VisionConfig | null {
+  const visionKey = trimEnv(process.env.CANON_VISION_API_KEY);
+  const explicitBase = trimEnv(process.env.CANON_VISION_BASE_URL);
+  const explicitModel = trimEnv(process.env.CANON_VISION_MODEL);
+  const apiKey = visionKey || fallbackKey;
+  const baseUrl =
+    explicitBase || trimEnv(process.env.CANON_SCANNER_BASE_URL) || BASE_URL;
+  const model =
+    explicitModel || trimEnv(process.env.CANON_SCANNER_MODEL) || "";
+  if (!apiKey || !model) return null;
+  // The default scanner provider (Groq) has no vision model. Only use it
+  // when the operator has not pointed the scanner at another provider.
+  if (
+    !explicitBase &&
+    !explicitModel &&
+    !visionKey &&
+    baseUrl.includes("api.groq.com")
+  ) {
+    return null;
+  }
+  return { apiKey, baseUrl, model };
+}
+
+async function describeImage(
+  ctx: ActionCtx,
+  storageId: Id<"_storage">,
+  fileName: string,
+  mimeType: string,
+  config: VisionConfig,
+): Promise<{ text?: string; note?: string }> {
+  try {
+    const url = await ctx.storage.getUrl(storageId);
+    if (!url) return { note: `image "${fileName}" could not be resolved` };
+    const res = await fetch(url);
+    if (!res.ok) {
+      return { note: `image "${fileName}" failed to load (HTTP ${res.status})` };
+    }
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    // Small images go inline as a data URL; large ones are handed over as a
+    // plain HTTPS link so the JSON body stays under the provider's limit.
+    let imageUrl: string;
+    if (bytes.length <= 6_000_000) {
+      const mime = mimeType || "image/jpeg";
+      imageUrl = `data:${mime};base64,${Buffer.from(bytes).toString("base64")}`;
+    } else {
+      imageUrl = url;
+    }
+    const body = JSON.stringify({
+      model: config.model,
+      messages: [
+        {
+          role: "user",
+          content: [
+            { type: "text", text: IMAGE_PROMPT },
+            { type: "image_url", image_url: { url: imageUrl } },
+          ],
+        },
+      ],
+      temperature: 0.1,
+      max_tokens: 1600,
+    });
+    const apiRes = await fetch(`${config.baseUrl}/chat/completions`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${config.apiKey}`,
+      },
+      body,
+    });
+    if (!apiRes.ok) {
+      const errText = await apiRes.text().catch(() => "");
+      return {
+        note: `image "${fileName}" could not be read (HTTP ${apiRes.status}${
+          errText ? `: ${errText.slice(0, 160)}` : ""
+        })`,
+      };
+    }
+    const data = (await apiRes.json()) as {
+      choices?: Array<{ message?: { content?: string } }>;
+    };
+    const text = (data.choices?.[0]?.message?.content ?? "").trim();
+    if (!text) return { note: `image "${fileName}" gave an empty reading` };
+    return { text: text.slice(0, MAX_IMAGE_CHARS) };
+  } catch (e) {
+    return {
+      note: `image "${fileName}" could not be read: ${
+        e instanceof Error ? e.message.slice(0, 160) : "unknown error"
+      }`,
+    };
+  }
+}
+
+// ---- Canon library files (approved Lore Library attachments) -------------
 
 async function readCanonFileText(
   ctx: ActionCtx,
   file: CanonLibraryFile,
-): Promise<{ text?: string; note?: string }> {
+  vision: VisionConfig | null,
+): Promise<{ text?: string; note?: string; image?: boolean }> {
+  // Image files (maps, plates, scans) → vision reading.
+  const imageMime = imageMimeFor(file.mimeType, file.fileName);
+  if (imageMime) {
+    if (!vision) {
+      return {
+        note: `image "${file.fileName}" not read — image reading is not configured yet (description only)`,
+      };
+    }
+    const out = await describeImage(ctx, file.storageId, file.fileName, imageMime, vision);
+    return { ...out, image: Boolean(out.text) };
+  }
+
   const kind = docKindFor(file.mimeType, file.fileName);
   if (!kind) {
     return {
-      note: `file "${file.fileName}" (${file.mimeType || "unknown type"}) is not a text document — description only`,
+      note: `file "${file.fileName}" (${file.mimeType || "unknown type"}) is not a text document or image — description only`,
     };
   }
   try {
@@ -58,76 +185,169 @@ async function readCanonFileText(
   }
 }
 
-async function buildLibraryFileCorpus(ctx: ActionCtx): Promise<string> {
+async function buildLibraryFileCorpus(
+  ctx: ActionCtx,
+  vision: VisionConfig | null,
+): Promise<string> {
   const files = await ctx.runQuery(internal.canonFiles.libraryFiles, {});
   if (!files.length) return "";
   const blocks: string[] = [];
   let budget = MAX_TOTAL_FILE_CHARS;
   for (const f of files) {
     if (budget <= 0) break;
-    const out = await readCanonFileText(ctx, f);
+    const out = await readCanonFileText(ctx, f, vision);
     if (out.text) {
       const trimmed = out.text.slice(0, Math.min(MAX_FILE_CHARS, budget));
       budget -= trimmed.length;
       console.log(
-        `[canon] read ${f.fileName} (${out.text.length} chars, used ${trimmed.length})`,
+        `[canon] read ${f.fileName} (${out.text.length} chars, used ${trimmed.length})${
+          out.image ? " [image]" : ""
+        }`,
       );
-      blocks.push(`### ${f.title} — ${f.fileName}\n${trimmed}`);
+      blocks.push(
+        out.image
+          ? `### ${f.title} — ${f.fileName} (IMAGE READING)\n${trimmed}`
+          : `### ${f.title} — ${f.fileName}\n${trimmed}`,
+      );
     } else {
       console.log(`[canon] skipped ${f.fileName}: ${out.note}`);
       blocks.push(`### ${f.title} — ${out.note}`);
     }
   }
   if (!blocks.length) return "";
-  return `CANON FILE TEXT (uploaded Lore Library documents, full text)\n==========================================================\n${blocks.join("\n\n")}`;
+  return `CANON FILE TEXT (uploaded Lore Library documents and image readings)\n=====================================================================\n${blocks.join("\n\n")}`;
 }
 
-// Manuscripts we can read directly as text in the Node runtime. Binary
-// formats (PDF / DOC / DOCX) are left for the operator to open manually —
-// they are noted in the prompt so the model knows it saw an unread file.
-const TEXT_MIME = new Set(["text/plain", "text/markdown"]);
+// ---- Submitted manuscript attachments -------------------------------------
 
 async function readAttachmentText(
   ctx: ActionCtx,
   attachment: SubmissionAttachment,
+  vision: VisionConfig | null,
 ): Promise<{ text?: string; note?: string }> {
-  if (!TEXT_MIME.has(attachment.mimeType)) {
+  const storageId = attachment.storageId as Id<"_storage">;
+  const imageMime = imageMimeFor(attachment.mimeType, attachment.fileName);
+  if (imageMime) {
+    if (!vision) {
+      return {
+        note: `Attached image "${attachment.fileName}" was not auto-read — image reading is not configured yet. Review it manually.`,
+      };
+    }
+    const out = await describeImage(
+      ctx,
+      storageId,
+      attachment.fileName,
+      imageMime,
+      vision,
+    );
+    if (out.text) {
+      return {
+        text: `IMAGE READING OF ATTACHED FILE "${attachment.fileName}"\n${out.text}`.slice(
+          0,
+          MAX_ATTACHMENT_CHARS,
+        ),
+      };
+    }
+    return { note: `Attached image "${attachment.fileName}": ${out.note ?? "could not be read"}` };
+  }
+
+  const kind = docKindFor(attachment.mimeType, attachment.fileName);
+  if (!kind) {
     return {
       note: `Attached file "${attachment.fileName}" (${attachment.mimeType}) was not auto-read — review it manually.`,
     };
   }
   try {
-    const url = await ctx.storage.getUrl(attachment.storageId as Id<"_storage">);
+    const url = await ctx.storage.getUrl(storageId);
     if (!url) return { note: `Attached file "${attachment.fileName}" could not be resolved.` };
     const res = await fetch(url);
     if (!res.ok) {
       return { note: `Attached file "${attachment.fileName}" failed to load (HTTP ${res.status}).` };
     }
-    const raw = await res.text();
-    return { text: raw.slice(0, 20000) };
-  } catch {
-    return { note: `Attached file "${attachment.fileName}" failed to load.` };
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    const text = await extractDocumentText(kind, bytes);
+    if (!text) {
+      return { note: `Attached file "${attachment.fileName}" had no extractable text.` };
+    }
+    return { text: text.slice(0, MAX_ATTACHMENT_CHARS) };
+  } catch (e) {
+    return {
+      note: `Attached file "${attachment.fileName}" failed to read: ${
+        e instanceof Error ? e.message.slice(0, 160) : "unknown error"
+      }`,
+    };
   }
+}
+
+// ---- Model call with size fallback ---------------------------------------
+
+const FALLBACK_CAPS = [120000, 24000, 12000];
+
+function isLimitError(message: string): boolean {
+  return /tokens per minute|token limit|context length|context window|too large|request too big|rate.?limit|413|TPM/i.test(
+    message,
+  );
+}
+
+async function callCanonModel(
+  apiKey: string,
+  userPrompt: string,
+): Promise<{ scan: CanonScan; usage: { inputTokens: number; outputTokens: number } }> {
+  const res = await fetch(`${BASE_URL}/chat/completions`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${apiKey}`,
+    },
+    body: JSON.stringify({
+      model: MODEL,
+      messages: [
+        { role: "system", content: buildSystemPrompt() },
+        { role: "user", content: userPrompt },
+      ],
+      temperature: 0.1,
+      max_tokens: 900,
+    }),
+  });
+
+  if (!res.ok) {
+    const bodyText = await res.text().catch(() => "");
+    throw new Error(
+      `HTTP ${res.status}${bodyText ? `: ${bodyText.slice(0, 300)}` : ""}`,
+    );
+  }
+
+  const data = (await res.json()) as {
+    choices?: Array<{ message?: { content?: string } }>;
+  };
+  const usage = readProviderUsage(data);
+  const content = data.choices?.[0]?.message?.content ?? "";
+  const parsed = extractJson(content);
+  if (!parsed) {
+    throw new Error("Unparseable model response");
+  }
+  return { scan: normalizeVerdict(parsed), usage };
 }
 
 // =========================================================================
 // Canon Scanner — AI canon-compliance review for member submissions.
 //
 // Node-runtime action that reads a submission + the canon corpus via
-// internal queries, sends both to an OpenAI-compatible chat-completions
-// endpoint, then persists the structured verdict via an internal mutation.
-// All queries/mutations/validators live in canonScannerHelpers.ts because
-// Node-runtime files may only export actions.
+// internal queries, adds the text of uploaded PDF / DOCX / DOC / TXT lore
+// files and vision readings of lore images, sends both to an
+// OpenAI-compatible chat-completions endpoint, then persists the structured
+// verdict via an internal mutation. All queries/mutations/validators live
+// in canonScannerHelpers.ts because Node-runtime files may only export
+// actions.
 //
-// Provider: Groq Cloud (permanent free tier, no card required)
-//   https://console.groq.com/docs/openai
-//
-// Required env var (paste into the project's Keys / API keys tab):
-//   GROQ_API_KEY — server-side API key
-// Optional:
-//   CANON_SCANNER_MODEL    — defaults to "llama-3.3-70b-versatile"
+// Provider env vars:
+//   CANON_SCANNER_API_KEY  — preferred key (falls back to GROQ_API_KEY,
+//                            then SAMBANOVA_API_KEY)
 //   CANON_SCANNER_BASE_URL — defaults to "https://api.groq.com/openai/v1"
-//   (SAMBANOVA_API_KEY is still accepted as a fallback for existing setups)
+//   CANON_SCANNER_MODEL    — defaults to "openai/gpt-oss-120b"
+//   CANON_VISION_API_KEY   — for image reading (falls back to the scanner key)
+//   CANON_VISION_BASE_URL  — falls back to CANON_SCANNER_BASE_URL
+//   CANON_VISION_MODEL     — falls back to CANON_SCANNER_MODEL
 // =========================================================================
 
 export const scanSubmission = action({
@@ -143,9 +363,9 @@ export const scanSubmission = action({
 
     // ---- missing key → record a needs_review with a clear error ----------
     const apiKey =
-      process.env.GROQ_API_KEY ??
-      process.env.SAMBANOVA_API_KEY ??
-      process.env.CANON_SCANNER_API_KEY;
+      trimEnv(process.env.CANON_SCANNER_API_KEY) ||
+      trimEnv(process.env.GROQ_API_KEY) ||
+      trimEnv(process.env.SAMBANOVA_API_KEY);
     if (!apiKey) {
       await ctx.runMutation(internal.canonScannerHelpers.recordCanonScan, {
         target,
@@ -159,20 +379,22 @@ export const scanSubmission = action({
       return { ok: false, error: "missing_api_key" };
     }
 
+    const vision = visionConfig(apiKey);
+
     // ---- build canon corpus + prompt -------------------------------------
     const corpus = await ctx.runQuery(internal.canonScannerHelpers.getCanonCorpus, {});
-    // Uploaded PDF / DOCX / text lore files add their full text to the canon,
-    // ahead of the database summary.
-    const fileCorpus = await buildLibraryFileCorpus(ctx);
+    // Uploaded PDF / DOCX / DOC / text files and image readings add their
+    // full content to the canon, ahead of the database summary.
+    const fileCorpus = await buildLibraryFileCorpus(ctx, vision);
     const fullCorpus = [fileCorpus, corpus]
       .filter(Boolean)
       .join("\n\n")
       .slice(0, MAX_CANON_CHARS);
 
     // Read any attached manuscript so the scanner reviews the actual text,
-    // not just the excerpt/description. Binary formats get an explicit note.
+    // not just the excerpt/description.
     const attachment = submission.attachment
-      ? await readAttachmentText(ctx, submission.attachment)
+      ? await readAttachmentText(ctx, submission.attachment, vision)
       : null;
     const scannableText = [
       submission.text,
@@ -184,51 +406,49 @@ export const scanSubmission = action({
       .filter((x): x is string => Boolean(x))
       .join("\n\n");
 
-    const userPrompt = buildUserPrompt({
-      corpus: fullCorpus,
-      title: submission.title,
-      meta: submission.meta,
-      text: scannableText,
-    });
-
-    let scan: CanonScan;
+    let scan: CanonScan | undefined;
     let usage = { inputTokens: 0, outputTokens: 0 };
-    try {
-      const res = await fetch(`${BASE_URL}/chat/completions`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${apiKey}`,
-        },
-        body: JSON.stringify({
-          model: MODEL,
-          messages: [
-            { role: "system", content: buildSystemPrompt() },
-            { role: "user", content: userPrompt },
-          ],
-          temperature: 0.1,
-          max_tokens: 900,
-        }),
+    let lastError = "";
+    const caps = [fullCorpus.length, ...FALLBACK_CAPS];
+    for (let attempt = 0; attempt < caps.length; attempt++) {
+      const cap = caps[attempt];
+      const corpusForTry =
+        attempt === 0
+          ? fullCorpus
+          : `${fullCorpus.slice(0, cap)}${
+              fullCorpus.length > cap
+                ? `\n[canon shortened to ${cap} characters to fit the AI provider's request limit]`
+                : ""
+            }`;
+      const userPrompt = buildUserPrompt({
+        corpus: corpusForTry,
+        title: submission.title,
+        meta: submission.meta,
+        text: scannableText,
       });
-
-      if (!res.ok) {
-        const bodyText = await res.text().catch(() => "");
-        throw new Error(
-          `HTTP ${res.status}${bodyText ? `: ${bodyText.slice(0, 300)}` : ""}`,
-        );
+      try {
+        const out = await callCanonModel(apiKey, userPrompt);
+        scan = out.scan;
+        usage = out.usage;
+        if (attempt > 0) {
+          console.log(
+            `[canon] scan succeeded with shortened canon (${cap} chars) after limit error`,
+          );
+        }
+        break;
+      } catch (e) {
+        lastError = e instanceof Error ? e.message.slice(0, 400) : "unknown_error";
+        if (attempt < caps.length - 1 && isLimitError(lastError)) {
+          console.log(
+            `[canon] provider limit hit (${lastError.slice(0, 120)}); retrying with smaller canon`,
+          );
+          continue;
+        }
+        break;
       }
+    }
 
-      const data = (await res.json()) as {
-        choices?: Array<{ message?: { content?: string } }>;
-      };
-      usage = readProviderUsage(data);
-      const content = data.choices?.[0]?.message?.content ?? "";
-      const parsed = extractJson(content);
-      if (!parsed) {
-        throw new Error("Unparseable model response");
-      }
-      scan = normalizeVerdict(parsed);
-    } catch (e) {
+    if (!scan) {
       // Never throw out of the action — record a needs_review with the
       // reason so the operator still sees a (blocked) scan rather than a
       // silent failure.
@@ -236,7 +456,7 @@ export const scanSubmission = action({
         verdict: "needs_review",
         summary: "Canon scan failed — manual review required.",
         model: MODEL,
-        error: e instanceof Error ? e.message.slice(0, 400) : "unknown_error",
+        error: lastError || "unknown_error",
       };
     }
 
