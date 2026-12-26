@@ -75,6 +75,7 @@ export function buildSystemPrompt(): string {
     "You are the Canon Compliance Scanner for Star Force Base 1198.",
     CANON_BRIEF,
     "You review a member submission against the ESTABLISHED CANON provided in the user message and return a JSON verdict.",
+    "The canon is grouped by type: LORE BIBLES, LORE DATABASES, LORE MAPS, LORE IMAGE PLATES, LORE ENTRIES, and PUBLISHED STORIES. The Lore Library sections are the authoritative canon; treat them as binding facts about the universe.",
     "",
     "RULES",
     '- "verdict" must be exactly one of: "canon", "conflict", "needs_review".',
@@ -246,12 +247,27 @@ export const getSubmissionText = internalQuery({
   },
 });
 
-/** Build a compact, bounded canon corpus for the model prompt. */
+/**
+ * Build the canon corpus for the model prompt.
+ *
+ * The cumulative canon database is the Lore Library: every approved item
+ * (operator uploads land as approved, member submissions join on approval)
+ * is included, grouped by type so the model can tell a bible from a database
+ * or an image plate. Lore entries and published stories follow as supporting
+ * canon. Built fresh on every scan, so approving new lore adds it at once.
+ */
+export const CANON_CORPUS_CHAR_CAP = 60000;
+
 export const getCanonCorpus = internalQuery({
   args: {},
   handler: async (ctx): Promise<string> => {
-    const [lore, published] = await Promise.all([
-      ctx.db.query("loreEntries").order("desc").take(40),
+    const [library, lore, published] = await Promise.all([
+      ctx.db
+        .query("loreLibrary")
+        .withIndex("by_status", (q) => q.eq("status", "approved"))
+        .order("desc")
+        .collect(),
+      ctx.db.query("loreEntries").order("desc").take(60),
       ctx.db
         .query("stories")
         .withIndex("by_status", (q) => q.eq("status", "published"))
@@ -259,7 +275,40 @@ export const getCanonCorpus = internalQuery({
         .take(40),
     ]);
 
-    const parts: string[] = [];
+    const clean = (s: string | undefined, max: number) =>
+      (s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+
+    const sections: Array<{ label: string; lines: string[] }> = [
+      { label: "LORE BIBLES", lines: [] },
+      { label: "LORE DATABASES", lines: [] },
+      { label: "LORE MAPS", lines: [] },
+      { label: "LORE IMAGE PLATES", lines: [] },
+      { label: "LORE ENTRIES", lines: [] },
+      { label: "PUBLISHED STORIES", lines: [] },
+    ];
+    const sectionByType: Record<string, number> = {
+      bible: 0,
+      database: 1,
+      map: 2,
+      image: 3,
+    };
+
+    for (const item of library) {
+      const idx = sectionByType[item.loreType] ?? 1;
+      const meta = [
+        item.faction,
+        item.sector,
+        item.era,
+        item.classification,
+        item.databaseName,
+      ]
+        .filter((x): x is string => Boolean(x))
+        .join(" · ");
+      const desc = clean(item.description, 1200);
+      sections[idx].lines.push(
+        `- ${item.title}${meta ? ` [${meta}]` : ""}${desc ? ` — ${desc}` : ""}`,
+      );
+    }
 
     for (const e of lore) {
       const meta = [
@@ -271,8 +320,8 @@ export const getCanonCorpus = internalQuery({
       ]
         .filter((x): x is string => Boolean(x))
         .join(" · ");
-      parts.push(
-        `LORE: ${e.title}${meta ? ` [${meta}]` : ""} — ${(e.excerpt ?? "").slice(0, 280)}`,
+      sections[4].lines.push(
+        `- ${e.title}${meta ? ` [${meta}]` : ""} — ${clean(e.excerpt, 1000)}`,
       );
     }
 
@@ -284,14 +333,20 @@ export const getCanonCorpus = internalQuery({
       ]
         .filter((x): x is string => Boolean(x))
         .join(" · ");
-      parts.push(
-        `STORY: ${s.title}${meta ? ` [${meta}]` : ""} — ${(s.excerpt ?? "").slice(0, 280)}`,
+      sections[5].lines.push(
+        `- ${s.title}${meta ? ` [${meta}]` : ""} — ${clean(s.excerpt, 1000)}`,
       );
     }
 
-    let corpus = parts.join("\n");
-    if (corpus.length > 30000) {
-      corpus = corpus.slice(0, 30000);
+    const parts: string[] = [];
+    for (const sec of sections) {
+      if (!sec.lines.length) continue;
+      parts.push(`${sec.label}\n${sec.lines.join("\n")}`);
+    }
+
+    let corpus = parts.join("\n\n");
+    if (corpus.length > CANON_CORPUS_CHAR_CAP) {
+      corpus = `${corpus.slice(0, CANON_CORPUS_CHAR_CAP)}\n[canon corpus truncated at ${CANON_CORPUS_CHAR_CAP} characters]`;
     }
     return (
       corpus || "(no canon corpus recorded yet — treat unknowns as needs_review)"
