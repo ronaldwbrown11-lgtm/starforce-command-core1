@@ -4,7 +4,7 @@ import { InstrumentationProvider } from "@/instrumentation.tsx";
 import { I18nProvider } from "@/lib/i18n";
 import { ConvexAuthProvider } from "@convex-dev/auth/react";
 import { ConvexReactClient } from "convex/react";
-import { StrictMode, useEffect } from "react";
+import { StrictMode, useEffect, useLayoutEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Route, Routes, useLocation } from "react-router";
 import { AppErrorBoundary } from "@/components/AppErrorBoundary";
@@ -123,6 +123,32 @@ function ConvexConfigurationNotice() {
 
 function RouteSyncer() {
   const location = useLocation();
+  // Every route change starts at the top of the new page (or at its #hash
+  // target). Without this the browser kept the old scroll offset, so a link
+  // clicked near the bottom of a page showed the new page's footer area and
+  // the page looked like it had not changed.
+  const pathnameRef = useRef(location.pathname);
+  useLayoutEffect(() => {
+    if (pathnameRef.current === location.pathname) return;
+    pathnameRef.current = location.pathname;
+    window.scrollTo(0, 0);
+    if (!location.hash) return;
+    const id = decodeURIComponent(location.hash.slice(1));
+    if (!id) return;
+    let tries = 0;
+    let timer: number | undefined;
+    const scrollToHash = () => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.scrollIntoView();
+        return;
+      }
+      // The target may mount after its data loads; retry briefly.
+      if (tries++ < 10) timer = window.setTimeout(scrollToHash, 100);
+    };
+    scrollToHash();
+    return () => window.clearTimeout(timer);
+  }, [location.pathname, location.hash]);
   useEffect(() => {
     window.parent.postMessage(
       { type: "iframe-route-change", path: location.pathname },
@@ -160,6 +186,12 @@ function RouteSyncer() {
 // (<h1> text per route is written by scripts/prerender-routes.ts). It goes
 // with it here, so once React has mounted the page's own <h1> is the only
 // heading in the document — no duplicate H1s for crawlers that run JS.
+// Route changes reset the scroll position themselves (see RouteSyncer), so
+// stop the browser from restoring the previous page's offset on back/forward.
+if ("scrollRestoration" in window.history) {
+  window.history.scrollRestoration = "manual";
+}
+
 document.getElementById("boot-fallback")?.remove();
 
 // PWA offline reading (progressive enhancement): register the service

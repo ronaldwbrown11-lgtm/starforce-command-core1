@@ -113,18 +113,60 @@ const AI_TOOL: NavItem = { label: "AI Assistant", labelKey: "nav.aiAssistant", h
 function MegaMenuDropdown({ group }: { group: NavGroup }) {
   const [open, setOpen] = useState(false);
   const timeoutRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const skipNextFocusOpen = useRef(false);
   const { t } = useI18n();
   const pathname = useLocation().pathname;
   const Icon = group.icon;
 
   const isActive = group.items.some((i) => pathname === i.href || pathname.startsWith(i.href + "/"));
 
-  const enter = () => { clearTimeout(timeoutRef.current); setOpen(true); };
+  const enter = () => {
+    clearTimeout(timeoutRef.current);
+    // A button that regains focus after Escape must stay closed.
+    if (skipNextFocusOpen.current) {
+      skipNextFocusOpen.current = false;
+      return;
+    }
+    setOpen(true);
+  };
   const leave = () => { timeoutRef.current = setTimeout(() => setOpen(false), 150); };
 
+  // Do NOT close the menu when the trigger button loses focus. Clicking a
+  // menu item moves focus off the button, and the old button-only onBlur
+  // closed the menu during the click, so the click was lost and the page did
+  // not change. Close only when focus leaves the whole menu, and cancel a
+  // pending close when a press starts inside the menu.
+  const handleBlur = (e: React.FocusEvent<HTMLDivElement>) => {
+    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+      clearTimeout(timeoutRef.current);
+      setOpen(false);
+    }
+  };
+  const cancelClose = () => clearTimeout(timeoutRef.current);
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== "Escape") return;
+    clearTimeout(timeoutRef.current);
+    setOpen(false);
+    const button = buttonRef.current;
+    if (button && document.activeElement !== button) {
+      skipNextFocusOpen.current = true;
+      button.focus();
+    }
+  };
+
   return (
-    <div className="group relative" onMouseEnter={enter} onMouseLeave={leave}>
+    <div
+      className="group relative"
+      onMouseEnter={enter}
+      onMouseLeave={leave}
+      onMouseDown={cancelClose}
+      onTouchStart={cancelClose}
+      onBlur={handleBlur}
+      onKeyDown={handleKeyDown}
+    >
       <button
+        ref={buttonRef}
         type="button"
         className={cn(
           "sf-nav-item flex items-center gap-1.5 px-4 py-2.5 rounded-md text-sm tracking-[0.08em] uppercase font-medium transition-colors",
@@ -136,7 +178,6 @@ function MegaMenuDropdown({ group }: { group: NavGroup }) {
         aria-expanded={open}
         aria-haspopup="true"
         onFocus={enter}
-        onBlur={leave}
       >
         {t(group.labelKey)}
         <ChevronDown className={cn("h-3.5 w-3.5 transition-transform duration-200", open && "rotate-180")} />
@@ -170,7 +211,10 @@ function MegaMenuDropdown({ group }: { group: NavGroup }) {
                 <li key={item.href}>
                   <Link
                     to={item.href}
-                    onClick={() => setOpen(false)}
+                    onClick={() => {
+                      clearTimeout(timeoutRef.current);
+                      setOpen(false);
+                    }}
                     className={cn(
                       "sf-menu-item flex flex-col rounded-lg px-3 py-2 transition-colors",
                       pathname === item.href
