@@ -426,6 +426,7 @@ export default function Home() {
                           url={url!}
                           title={np.title}
                           directVideo={!!np.fileUrl}
+                          captionsUrl={np.captionsUrl}
                           autoPlay
                         />
                       ) : (

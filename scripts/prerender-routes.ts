@@ -294,6 +294,13 @@ const ROUTES: Route[] = [
     description:
       "The rules of engagement for Star Force Base 1198.",
   },
+  {
+    path: "/accessibility",
+    title: "Accessibility Statement — Star Force Base 1198",
+    h1: "Accessibility Statement",
+    description:
+      "How Star Force Base 1198 works toward WCAG 2.2 level AA, what we have built, known gaps, and how to report an accessibility problem.",
+  },
 
   // ---- Public nav pages outside the sitemap's core list ------------------
   // These pages are public and linked from the site navigation, so crawlers

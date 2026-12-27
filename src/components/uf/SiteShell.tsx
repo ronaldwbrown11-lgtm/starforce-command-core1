@@ -219,6 +219,7 @@ const ROUTE_PALETTES: Record<string, PaletteName> = {
   "/resources": "sapphire",
   "/privacy": "sapphire",
   "/terms": "sapphire",
+  "/accessibility": "sapphire",
   "/map": "emerald-cyan",
   "/maps": "emerald-cyan",
   "/discoveries": "emerald-cyan",
@@ -766,6 +767,7 @@ function Footer() {
             <li><Link to="/search">Search</Link></li>
             <li><Link to="/privacy">Privacy Policy</Link></li>
             <li><Link to="/terms">Terms of Service</Link></li>
+            <li><Link to="/accessibility">Accessibility</Link></li>
           </ul>
           <div className="mt-4">
             <p className="text-xs uppercase tracking-[0.16em] text-uf-muted mb-2">

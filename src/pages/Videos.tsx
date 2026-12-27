@@ -48,11 +48,22 @@ function embedUrl(url: string): { kind: "embed"; src: string } | { kind: "video"
   return null;
 }
 
-export function Player({ url, title, directVideo, autoPlay }: { url: string; title: string; directVideo?: boolean; autoPlay?: boolean }) {
+export function Player({ url, title, directVideo, autoPlay, captionsUrl }: { url: string; title: string; directVideo?: boolean; autoPlay?: boolean; captionsUrl?: string | null }) {
   // Operator-uploaded files (Convex storage URLs) are always direct video.
   if (directVideo) {
     return (
-      <video src={url} controls autoPlay={autoPlay} preload="metadata" className="absolute inset-0 h-full w-full object-contain bg-black" />
+      <video
+        src={url}
+        controls
+        autoPlay={autoPlay}
+        preload="metadata"
+        crossOrigin={captionsUrl ? "anonymous" : undefined}
+        className="absolute inset-0 h-full w-full object-contain bg-black"
+      >
+        {captionsUrl ? (
+          <track kind="captions" src={captionsUrl} srcLang="en" label="English captions" default />
+        ) : null}
+      </video>
     );
   }
   const parsed = embedUrl(url);
@@ -80,7 +91,29 @@ export function Player({ url, title, directVideo, autoPlay }: { url: string; tit
     );
   }
   return (
-    <video src={parsed.src} controls autoPlay={autoPlay} preload="metadata" className="absolute inset-0 h-full w-full object-contain bg-black" />
+    <video
+      src={parsed.src}
+      controls
+      autoPlay={autoPlay}
+      preload="metadata"
+      crossOrigin={captionsUrl ? "anonymous" : undefined}
+      className="absolute inset-0 h-full w-full object-contain bg-black"
+    >
+      {captionsUrl ? (
+        <track kind="captions" src={captionsUrl} srcLang="en" label="English captions" default />
+      ) : null}
+    </video>
+  );
+}
+
+// Written transcript under a video or audio block (accessibility, WCAG 1.2.1).
+function Transcript({ text }: { text?: string | null }) {
+  if (!text?.trim()) return null;
+  return (
+    <details className="mt-3 rounded-md border border-[color:var(--uf-border)] bg-black/30 p-3 text-sm text-uf-muted">
+      <summary className="cursor-pointer text-uf-text">Read transcript</summary>
+      <p className="mt-2 whitespace-pre-line leading-relaxed">{text}</p>
+    </details>
   );
 }
 
@@ -104,6 +137,7 @@ function AudioCard({ t }: { t: Transmission }) {
         </div>
       </div>
       <audio src={t.audioUrl!} controls preload="metadata" className="w-full" />
+      <Transcript text={t.transcript} />
     </div>
   );
 }
@@ -146,7 +180,7 @@ export default function Videos() {
     const url = playableUrl(t);
     return url ? (
       <div className="relative aspect-video overflow-hidden">
-        <Player url={url} title={t.title} directVideo={!!t.fileUrl} />
+        <Player url={url} title={t.title} directVideo={!!t.fileUrl} captionsUrl={t.captionsUrl} />
       </div>
     ) : (
       <div
@@ -194,6 +228,7 @@ export default function Videos() {
                       url={playableUrl(featured)!}
                       title={featured.title}
                       directVideo={!!featured.fileUrl}
+                      captionsUrl={featured.captionsUrl}
                     />
                   ) : (
                     <span className="absolute inset-0 flex items-center justify-center text-uf-muted text-[clamp(2rem,5vw,3.5rem)] font-semibold opacity-20 tracking-widest">
@@ -203,6 +238,7 @@ export default function Videos() {
                 </div>
                 <div className="p-6">
                   <p className="text-uf-muted text-sm">{featured.description}</p>
+                  <Transcript text={featured.transcript} />
                 </div>
               </>
             )}
@@ -306,6 +342,7 @@ export default function Videos() {
                 url={playableUrl(active)!}
                 title={active.title}
                 directVideo={!!active.fileUrl}
+                captionsUrl={active.captionsUrl}
               />
             </div>
             <div className="mt-4 flex items-center justify-between gap-3">
@@ -318,6 +355,7 @@ export default function Videos() {
                 Close ✕
               </button>
             </div>
+            <Transcript text={active.transcript} />
           </div>
         </div>
       )}

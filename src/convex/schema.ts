@@ -386,6 +386,11 @@ const schema = defineSchema(
       // m4a) or a hosted podcast feed entry. Renders on the Videos page's
       // Audio tab when set.
       audioUrl: v.optional(v.string()),
+      // Accessibility: WebVTT caption file URL for the video (shown as a
+      // <track kind="captions">), and a plain-text transcript shown on the
+      // Videos page for videos and audio episodes.
+      captionsUrl: v.optional(v.string()),
+      transcript: v.optional(v.string()),
       thumbnailUrl: v.optional(v.string()),
       transmissionType: v.optional(v.string()), // briefing / mission / lore-deepdive / podcast
       durationSeconds: v.optional(v.number()),

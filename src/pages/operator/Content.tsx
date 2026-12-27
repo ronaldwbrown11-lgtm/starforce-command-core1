@@ -590,6 +590,8 @@ function TransmissionEditorModal({
     description: initial?.description ?? "",
     videoUrl: initial?.videoUrl ?? "",
     audioUrl: initial?.audioUrl ?? "",
+    captionsUrl: initial?.captionsUrl ?? "",
+    transcript: initial?.transcript ?? "",
     transmissionType: initial?.transmissionType ?? "",
     durationSeconds: initial?.durationSeconds ?? "",
   });
@@ -601,6 +603,8 @@ function TransmissionEditorModal({
       description: initial?.description ?? "",
       videoUrl: initial?.videoUrl ?? "",
       audioUrl: initial?.audioUrl ?? "",
+      captionsUrl: initial?.captionsUrl ?? "",
+      transcript: initial?.transcript ?? "",
       transmissionType: initial?.transmissionType ?? "",
       durationSeconds: initial?.durationSeconds ?? "",
     });
@@ -623,6 +627,8 @@ function TransmissionEditorModal({
         description: form.description,
         videoUrl: form.videoUrl || undefined,
         audioUrl: form.audioUrl || undefined,
+        captionsUrl: form.captionsUrl || undefined,
+        transcript: form.transcript || undefined,
         transmissionType: form.transmissionType || undefined,
         durationSeconds: form.durationSeconds
           ? Number(form.durationSeconds)
@@ -689,6 +695,18 @@ function TransmissionEditorModal({
           value={form.audioUrl}
           onChange={(v) => setForm((f) => ({ ...f, audioUrl: v }))}
           placeholder="https://…/episode.mp3"
+        />
+        <FieldRow
+          label="Captions file URL (optional — WebVTT .vtt file URL)"
+          value={form.captionsUrl}
+          onChange={(v) => setForm((f) => ({ ...f, captionsUrl: v }))}
+          placeholder="https://…/captions.vtt"
+        />
+        <FieldRow
+          label="Transcript (optional — plain text, shown with the video or audio)"
+          value={form.transcript}
+          onChange={(v) => setForm((f) => ({ ...f, transcript: v }))}
+          rows={5}
         />
         <div className="grid gap-3 sm:grid-cols-2">
           <SelectRow

@@ -2,6 +2,7 @@ import type { ReactElement } from "react";
 import Home from "@/pages/Home";
 import Privacy from "@/pages/Privacy";
 import Terms from "@/pages/Terms";
+import Accessibility from "@/pages/Accessibility";
 import AuthPage from "@/pages/Auth";
 import Stories from "@/pages/Stories";
 import SearchPage from "@/pages/Search";
@@ -176,4 +177,5 @@ export const PUBLIC_ROUTES: PublicPageRoute[] = [
   { path: "/embed/story/:slug", label: "Embedded story", element: <EmbedStory />, appearance: false },
   { path: "/privacy", label: "Privacy", element: <Privacy /> },
   { path: "/terms", label: "Terms", element: <Terms /> },
+  { path: "/accessibility", label: "Accessibility", element: <Accessibility /> },
 ];

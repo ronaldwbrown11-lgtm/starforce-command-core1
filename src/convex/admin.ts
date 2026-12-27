@@ -267,6 +267,8 @@ export const upsertTransmission = mutation({
     videoUrl: v.optional(v.string()),
     // Podcast / audio-only episode (#29) — direct audio URL.
     audioUrl: v.optional(v.string()),
+    captionsUrl: v.optional(v.string()),
+    transcript: v.optional(v.string()),
     transmissionType: v.optional(v.string()),
     durationSeconds: v.optional(v.number()),
   },
@@ -290,6 +292,8 @@ export const upsertTransmission = mutation({
         description,
         videoUrl: args.videoUrl,
         audioUrl: args.audioUrl,
+        captionsUrl: args.captionsUrl,
+        transcript: args.transcript,
         transmissionType: args.transmissionType,
         durationSeconds: args.durationSeconds,
       });
@@ -301,6 +305,8 @@ export const upsertTransmission = mutation({
         description,
         videoUrl: args.videoUrl,
         audioUrl: args.audioUrl,
+        captionsUrl: args.captionsUrl,
+        transcript: args.transcript,
         transmissionType: args.transmissionType,
         durationSeconds: args.durationSeconds,
         createdAt: Date.now(),
