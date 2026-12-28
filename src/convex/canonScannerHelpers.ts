@@ -27,6 +27,28 @@ export const BASE_URL =
 export const MODEL =
   envTrim(process.env.CANON_SCANNER_MODEL) || "openai/gpt-oss-120b";
 
+// The endpoint (BASE_URL) and the API key must come from the same provider.
+// CANON_SCANNER_API_KEY belongs to CANON_SCANNER_BASE_URL (for example
+// OpenRouter). Picking GROQ_API_KEY first sent a Groq key to OpenRouter,
+// which answered HTTP 401 "Missing Authentication header", so the AI Signal
+// Forge and the Lore Assistant could not run. Choose the key that matches
+// the endpoint host, and trim stray whitespace/newlines.
+export function providerApiKey(): string {
+  const scanner = envTrim(process.env.CANON_SCANNER_API_KEY);
+  const groq = envTrim(process.env.GROQ_API_KEY);
+  const samba = envTrim(process.env.SAMBANOVA_API_KEY);
+  let host = "";
+  try {
+    host = new URL(BASE_URL).hostname.toLowerCase();
+  } catch {
+    host = "";
+  }
+  if (host.includes("groq.com")) return groq || scanner || samba;
+  if (host.includes("sambanova")) return samba || scanner || groq;
+  // OpenRouter and other OpenAI-compatible endpoints use the scanner key.
+  return scanner || groq || samba;
+}
+
 const VERDICTS = ["canon", "conflict", "needs_review"] as const;
 type Verdict = (typeof VERDICTS)[number];
 

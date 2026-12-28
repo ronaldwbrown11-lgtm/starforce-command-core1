@@ -3,7 +3,7 @@
 import { action } from "./_generated/server";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
-import { BASE_URL, MODEL, extractJson } from "./canonScannerHelpers";
+import { BASE_URL, MODEL, providerApiKey, extractJson } from "./canonScannerHelpers";
 import { readProviderUsage, estimateCostUsd } from "./aiCost";
 
 // =========================================================================
@@ -58,15 +58,14 @@ export const generateSignalDrafts = action({
     if (!auth.allowed) throw new Error(auth.error ?? "Forbidden.");
 
     const count = Math.max(1, Math.min(12, Math.round(args.count ?? 4)));
-    const apiKey =
-      process.env.GROQ_API_KEY ??
-      process.env.SAMBANOVA_API_KEY ??
-      process.env.CANON_SCANNER_API_KEY;
+    // Match the key to BASE_URL: CANON_SCANNER_API_KEY for OpenRouter, the
+    // Groq key for Groq. Using the Groq key on OpenRouter gave HTTP 401.
+    const apiKey = providerApiKey();
     if (!apiKey) {
       return {
         ok: false as const,
         error:
-          "AI provider is not configured — add GROQ_API_KEY in the API keys panel.",
+          "AI provider is not configured — add CANON_SCANNER_API_KEY in the API keys panel.",
       };
     }
 
@@ -94,8 +93,13 @@ export const generateSignalDrafts = action({
             },
           ],
           temperature: 0.8,
-          max_tokens: 2200,
+          // Reasoning models (the free OpenRouter vision/text model is one)
+          // spend output tokens on hidden thinking before writing the JSON
+          // drafts. 2200 tokens ran out during thinking and returned empty
+          // content, so the budget is large enough for thinking + drafts.
+          max_tokens: 6000,
         }),
+        signal: AbortSignal.timeout(120_000),
       });
       if (!res.ok) {
         const bodyText = await res.text().catch(() => "");
@@ -104,10 +108,14 @@ export const generateSignalDrafts = action({
         );
       }
       const data = (await res.json()) as {
-        choices?: Array<{ message?: { content?: string } }>;
+        choices?: Array<{
+          message?: { content?: string; reasoning?: string };
+          finish_reason?: string;
+        }>;
         usage?: { prompt_tokens?: number; completion_tokens?: number };
       };
-      const content = data.choices?.[0]?.message?.content ?? "";
+      const choice = data.choices?.[0];
+      const content = choice?.message?.content ?? "";
       const parsed = extractJson(content) as { drafts?: unknown } | null;
       const raw = Array.isArray(parsed?.drafts)
         ? (parsed!.drafts as Array<Record<string, unknown>>)
@@ -131,7 +139,9 @@ export const generateSignalDrafts = action({
       if (drafts.length === 0) {
         return {
           ok: false as const,
-          error: "The model returned no usable drafts — try again.",
+          error: content.trim()
+            ? "The model returned no usable drafts — try again."
+            : `The AI model did not finish (finish=${choice?.finish_reason ?? "empty"}). Try a smaller number of drafts.`,
         };
       }
 

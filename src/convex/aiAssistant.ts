@@ -7,6 +7,7 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 import {
   BASE_URL,
   MODEL,
+  providerApiKey,
   extractJson,
 } from "./canonScannerHelpers";
 import { readProviderUsage, estimateCostUsd } from "./aiCost";
@@ -121,10 +122,9 @@ export const loreAssistant = action({
       };
     }
 
-    const apiKey =
-      process.env.GROQ_API_KEY ??
-      process.env.SAMBANOVA_API_KEY ??
-      process.env.CANON_SCANNER_API_KEY;
+    // Match the key to BASE_URL: CANON_SCANNER_API_KEY for OpenRouter, the
+    // Groq key for Groq. Using the Groq key on OpenRouter gave HTTP 401.
+    const apiKey = providerApiKey();
     if (!apiKey) {
       return {
         ok: false,
@@ -166,8 +166,12 @@ export const loreAssistant = action({
             { role: "user", content: userPrompt },
           ],
           temperature: 0.4,
-          max_tokens: 1400,
+          // Reasoning models spend output tokens on hidden thinking before
+          // writing the JSON reply. 1400 tokens ran out during thinking and
+          // returned empty content, so leave room for thinking + the reply.
+          max_tokens: 6000,
         }),
+        signal: AbortSignal.timeout(120_000),
       });
 
       if (!res.ok) {
@@ -176,10 +180,20 @@ export const loreAssistant = action({
       }
 
       const data = (await res.json()) as {
-        choices?: Array<{ message?: { content?: string } }>;
+        choices?: Array<{
+          message?: { content?: string; reasoning?: string };
+          finish_reason?: string;
+        }>;
       };
-      const content = data.choices?.[0]?.message?.content ?? "";
-      const parsed = extractJson(content) as Record<string, unknown>;
+      const choice = data.choices?.[0];
+      const content = choice?.message?.content ?? "";
+      const parsed = extractJson(content);
+      if (!parsed) {
+        // Do not charge a member's AI pool for an empty or cut-off reply.
+        throw new Error(
+          `The AI model did not finish (finish=${choice?.finish_reason ?? "empty"}). Try again shortly.`,
+        );
+      }
 
       // Cost ledger — real token usage from the provider response.
       const usage = readProviderUsage(data);
