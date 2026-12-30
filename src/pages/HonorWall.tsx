@@ -301,9 +301,11 @@ function TemplateOverlay({
             }}
             aria-label={`${abbr ?? ""} ${p.memberName} — ${p.designation}, hull ${p.hullNumber}`}
           >
-            {/* fighter art — upper portion of the plate, in flow so it can
-                never paint over the engraved text below it */}
-            <span className="mt-[3%] flex h-[36%] w-[88%] shrink-0 items-center justify-center overflow-hidden">
+            {/* fighter art — upper strip of the plate, in flow so it can
+                never paint over the engraved text below it. Sizes use cqw
+                (percent of the artwork width) so every plate keeps the same
+                proportions at every screen size. */}
+            <span className="mt-[0.2cqw] flex h-[2.2cqw] w-[86%] shrink-0 items-center justify-center overflow-hidden">
               {img ? (
                 <img
                   src={img}
@@ -317,38 +319,38 @@ function TemplateOverlay({
             </span>
             {/* engraved text — lower portion, scales with the image width */}
             <span className="flex min-h-0 w-full flex-1 flex-col justify-end overflow-hidden">
-            <span
-              className="block w-full px-[4%] font-extrabold uppercase leading-[1.2] text-[#16203a]"
-              style={{ fontSize: "clamp(7px, 1.15cqw, 13px)" }}
-            >
-              {abbr ? `${abbr} ` : ""}
-              {p.memberName}
-            </span>
-            <span
-              className="block w-full truncate px-[4%] font-semibold uppercase leading-[1.2] text-[#22304f]"
-              style={{ fontSize: "clamp(6px, 0.95cqw, 11px)" }}
-            >
-              {p.callsign}
-            </span>
-            <span
-              className="block w-full truncate px-[4%] font-bold uppercase leading-[1.25] text-[#16203a]"
-              style={{ fontSize: "clamp(6px, 1.05cqw, 12px)" }}
-            >
-              {p.designation}
-            </span>
-            <span
-              className="block w-full px-[4%] font-mono leading-[1.4] text-[#1c2740]"
-              style={{ fontSize: "clamp(6px, 0.9cqw, 11px)" }}
-            >
-              HULL {p.hullNumber}
-            </span>
-            <span
-              className="block leading-none text-[#1c2740]"
-              style={{ fontSize: "clamp(6px, 1cqw, 12px)" }}
-              aria-hidden
-            >
-              ★
-            </span>
+              <span
+                className="block w-full px-[4%] font-extrabold uppercase leading-[1.12] text-[#16203a]"
+                style={{ fontSize: "clamp(4px, 0.82cqw, 12px)" }}
+              >
+                {abbr ? `${abbr} ` : ""}
+                {p.memberName}
+              </span>
+              <span
+                className="block w-full truncate px-[4%] font-semibold uppercase leading-[1.12] text-[#22304f]"
+                style={{ fontSize: "clamp(3.5px, 0.72cqw, 10.5px)" }}
+              >
+                {p.callsign}
+              </span>
+              <span
+                className="block w-full truncate px-[4%] font-bold uppercase leading-[1.12] text-[#16203a]"
+                style={{ fontSize: "clamp(3.5px, 0.76cqw, 11px)" }}
+              >
+                {p.designation}
+              </span>
+              <span
+                className="block w-full px-[4%] font-mono leading-[1.15] text-[#1c2740]"
+                style={{ fontSize: "clamp(3.5px, 0.66cqw, 10px)" }}
+              >
+                HULL {p.hullNumber}
+              </span>
+              <span
+                className="block leading-none text-[#1c2740]"
+                style={{ fontSize: "clamp(3.5px, 0.62cqw, 9px)" }}
+                aria-hidden
+              >
+                ★
+              </span>
             </span>
           </button>
         );
