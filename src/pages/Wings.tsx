@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { useMutation } from "convex/react";
+import { useConvex, useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { SiteShell, PageHero, HoloCard, NeonButton, StatusPill } from "@/components/uf";
 import { usePageMeta } from "@/hooks/use-page-meta";
@@ -52,6 +52,8 @@ export default function Wings() {
   const [searchParams] = useSearchParams();
   const claimToken = searchParams.get("claim") ?? "";
   const markConsumed = useMutation(api.wings.markClaimConsumed);
+  const consumeClaim = useMutation(api.wings.consumeClaim);
+  const convex = useConvex();
 
   const [stage, setStage] = useState<Stage>("gate");
   const [memberName, setMemberName] = useState("");
@@ -85,7 +87,29 @@ export default function Wings() {
     verifiedRef.current = true;
     setStage("checking");
     verifyClaimToken(claimToken)
-      .then((res: VerifyOutcome) => {
+      .then(async (registryRes: VerifyOutcome) => {
+        let res = registryRes;
+        if (res.state !== "valid") {
+          // The Bridge mints tokens in this site's own wingClaims table. If
+          // the registry does not know the token (or cannot answer), verify
+          // it here instead so Bridge-issued links always work.
+          try {
+            const local = await convex.query(api.wings.verifyClaim, {
+              token: claimToken,
+            });
+            res =
+              local.state === "valid"
+                ? {
+                    state: "valid",
+                    memberName: local.memberName,
+                    reason: local.reason,
+                    alreadyAssigned: local.alreadyAssigned,
+                  }
+                : { state: local.state };
+          } catch {
+            // Keep the registry result.
+          }
+        }
         if (res.state === "valid") {
           setMemberName(res.memberName);
           setReason(res.reason);
@@ -145,7 +169,26 @@ export default function Wings() {
       if (!session) {
         const claim: ClaimOutcome = await claimWingsToken(claimToken);
         if (claim.state !== "claimed") {
-          if (claim.state === "used") {
+          // The registry does not hold this token. Burn it in our own
+          // wingClaims table and finish the ceremony on the main site.
+          const local = await consumeClaim({ token: claimToken });
+          if (local.ok) {
+            setFinalAssignment({
+              designation: selected.designation,
+              memberName: memberName || user?.displayName || "Pilot",
+              hullNumber: "",
+              callsign: "",
+            });
+            setStage("callsign");
+            return;
+          }
+          if (local.reason === "used") {
+            setVerifyState("used");
+            setStage("gate");
+          } else if (local.reason === "expired") {
+            setVerifyState("expired");
+            setStage("gate");
+          } else if (claim.state === "used") {
             setVerifyState("used");
             setStage("gate");
           } else if (claim.state === "already_assigned") {

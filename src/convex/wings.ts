@@ -215,6 +215,67 @@ export const markClaimConsumed = mutation({
 });
 
 // ---------------------------------------------------------------------------
+// Main-site claim verification + burn.
+//
+// The Fleet Registry only knows tokens minted through its own ledger. Every
+// Bridge-issued token lives here in wingClaims, so the ceremony checks this
+// table when the registry does not recognize a token (or is unreachable).
+// Only the member the claim was issued to may verify or burn it.
+// ---------------------------------------------------------------------------
+
+export const verifyClaim = query({
+  args: { token: v.string() },
+  handler: async (ctx, args) => {
+    const invalid = { state: "invalid" as const };
+    const me = await getAuthUserId(ctx);
+    if (!me) return invalid;
+    const token = args.token.trim();
+    if (!token) return invalid;
+    const row = await ctx.db
+      .query("wingClaims")
+      .withIndex("by_token", (q) => q.eq("token", token))
+      .first();
+    if (!row || row.memberId !== me) return invalid;
+    if (row.consumed) return { state: "used" as const };
+    if (Date.now() > row.issuedAt + TOKEN_TTL_MS) {
+      return { state: "expired" as const };
+    }
+    const fighter = await ctx.db
+      .query("starfighters")
+      .withIndex("by_member", (q) => q.eq("memberId", me))
+      .first();
+    return {
+      state: "valid" as const,
+      memberName: row.memberName,
+      reason: row.reason,
+      alreadyAssigned: Boolean(fighter && !fighter.revokedAt),
+    };
+  },
+});
+
+export const consumeClaim = mutation({
+  args: { token: v.string() },
+  handler: async (ctx, args) => {
+    const me = await getAuthUserId(ctx);
+    if (!me) throw new Error("Sign in required.");
+    const token = args.token.trim();
+    const row = await ctx.db
+      .query("wingClaims")
+      .withIndex("by_token", (q) => q.eq("token", token))
+      .first();
+    if (!row || row.memberId !== me) {
+      return { ok: false as const, reason: "invalid" as const };
+    }
+    if (row.consumed) return { ok: false as const, reason: "used" as const };
+    if (Date.now() > row.issuedAt + TOKEN_TTL_MS) {
+      return { ok: false as const, reason: "expired" as const };
+    }
+    await ctx.db.patch(row._id, { consumed: true, consumedAt: Date.now() });
+    return { ok: true as const };
+  },
+});
+
+// ---------------------------------------------------------------------------
 // Operator console: recent issuances
 // ---------------------------------------------------------------------------
 
