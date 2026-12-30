@@ -292,7 +292,7 @@ function TemplateOverlay({
             key={p._id}
             type="button"
             onClick={() => onOpen(p)}
-            className="group absolute flex cursor-pointer flex-col items-center justify-end overflow-hidden rounded-[2px] text-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#f3dc94]"
+            className="group absolute flex cursor-pointer flex-col items-center overflow-hidden rounded-[2px] text-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#f3dc94]"
             style={{
               left: s.left,
               top: s.top,
@@ -301,8 +301,9 @@ function TemplateOverlay({
             }}
             aria-label={`${abbr ?? ""} ${p.memberName} — ${p.designation}, hull ${p.hullNumber}`}
           >
-            {/* fighter art — upper portion of the plate */}
-            <span className="absolute inset-x-[6%] top-[3%] h-[38%]">
+            {/* fighter art — upper portion of the plate, in flow so it can
+                never paint over the engraved text below it */}
+            <span className="mt-[3%] flex h-[36%] w-[88%] shrink-0 items-center justify-center overflow-hidden">
               {img ? (
                 <img
                   src={img}
@@ -315,8 +316,9 @@ function TemplateOverlay({
               )}
             </span>
             {/* engraved text — lower portion, scales with the image width */}
+            <span className="flex min-h-0 w-full flex-1 flex-col justify-end overflow-hidden">
             <span
-              className="block w-full px-[4%] font-extrabold uppercase leading-[1.25] text-[#16203a]"
+              className="block w-full px-[4%] font-extrabold uppercase leading-[1.2] text-[#16203a]"
               style={{ fontSize: "clamp(7px, 1.15cqw, 13px)" }}
             >
               {abbr ? `${abbr} ` : ""}
@@ -346,6 +348,7 @@ function TemplateOverlay({
               aria-hidden
             >
               ★
+            </span>
             </span>
           </button>
         );
