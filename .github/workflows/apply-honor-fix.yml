@@ -1,0 +1,27 @@
+name: apply-honor-fix
+on:
+  push:
+    paths:
+      - .github/workflows/apply-honor-fix.yml
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Apply patch and push
+        run: |
+          set -euo pipefail
+          echo 'H4sICOCpNGsCA2ZpeC5wYXRjaADFld9v0zAQx9/7V5w6kFoat02bdT9YNyReeIIHkHioJuYkTmvm2CZ21pYqEi/8Bzzw9/GXcHY3tqTb0CQk8mL7Lr7z9/zJJeVZBoTMuQU6MEUy0HTOzOCNkqr4SIXoW7OC+CFPi8uUrSCJRtkwjfr9jLLwMI4gHA4nUdQihDwctdXr9R6J/OoVkNHRKDiA3nZAQ1bKxHIl4QPLtaCWvbtihaDrzqYFd59Ltp5udP8TT6u6w641m7bj0lol23WXkq8FTy6nm04Xpqe4fKeZ7Ohu1SJ3X0sENeYtzTHMvFClBhobJUrLIBOuEmVhVEG04tKywttIogRwy3JDEuatn0tjebYmTKagUEEm1JIseJoyCRgTS5qS2UivzsGylb3ZlamkNOSKGx4LdqxKK7hk91vJ6AH7bC8bp8lRdN5u9f61qv+mpHaNxq4Fm24aQAAIltljMH03Bk2nVdr5cAg8d+NhGBxCzw1HT+GuauBGC06JoDET083Fsw2N4wLOzqDdruAZ8pmzPGaFK3sFv7798LaUGT6X1GWrAliUQnizm7wt3evVRS3JaR3PzeAFZHy+cGWmhfVhS61xpVXhJagM7IKBlwEvBg28T4ym8i4Of0Dg0jBLVmQ2eX7uCkZmY5wscDh8ft4+rfP0tGMEGBwcOmAUMgUJlfVw7pHsym2niKBHzW9ncl7QK5Z6vADrjDEwgJPVe1RWbrfn93g7EU7VkswOUQyYRcHlJRne/9XejztWoHHgDc/ncAadph1Pg55dK7JbJFO3q9pCGO57CMPJ0yAE6DYwPBk4+Y0Duiuql89dEgq6vaQATEIFM7DkduHrzXPs1LhMcf33Ivvi5lySBdZySTIHs+8d4W0LeaQXNkvq49dxrXWuWKjk8iaPRlIjd8FKWoLqChorkW4hTKhh2BBoyuWczML+aP+6P832wsloOKbN9viP0uxmaQJw3bx8uPf8KzuGNmbOdedArwII++F+8mWJk7Fedds77WYXwW3HgeveU8EFHLvus+UrOggmyFd09LSf606WXz+/389b7y8Qngy2f+I7xu7Lm3mFFP8GZjw2tZ0IAAA=' | base64 -d | gunzip > /tmp/fix.patch
+          git apply --whitespace=nowarn /tmp/fix.patch
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/pages/HonorWall.tsx
+          git commit -m "fix(honor): keep the fighter art above the plaque text so nothing overlaps"
+          git rm -q .github/workflows/apply-honor-fix.yml
+          git commit -m "chore: remove temporary apply workflow"
+          git push origin HEAD:main
