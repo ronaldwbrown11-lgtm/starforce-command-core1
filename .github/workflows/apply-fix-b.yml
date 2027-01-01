@@ -1,0 +1,68 @@
+name: apply-fix-b
+on:
+  push:
+    paths:
+      - .github/workflows/apply-fix-b.yml
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Edit Reviews page
+        run: |
+          python3 - <<'PY'
+          import re, pathlib
+          p = pathlib.Path('src/pages/Reviews.tsx'); s = p.read_text()
+          s = s.replace('import { Quote, Star } from "lucide-react";', 'import { Star } from "lucide-react";')
+          s = s.replace('''import {
+            REVIEWS,
+            REVIEWS_FAQ,
+            GOOGLE_REVIEW_ENABLED,
+            googleReviewUrl,
+            reviewAggregate,
+            reviewsGraphJsonLd,
+            type FleetReview,
+          } from "@/lib/reviews";''', '''import {
+            REVIEWS_FAQ,
+            GOOGLE_REVIEW_ENABLED,
+            googleReviewUrl,
+          } from "@/lib/reviews";''')
+          s = re.sub(r'/\*\* Attribution line.*?export default function Reviews\(\) \{.*?\n  return \(', '''export default function Reviews() {
+            usePageMeta({
+              title: "Fleet Reviews | Star Force Base 1198",
+              description:
+                "Reviews from Star Force Base 1198 members, approved by an operator before publishing — plus how to add yours.",
+              canonical: PAGE_URL,
+            });
+
+            return (''', s, flags=re.S)
+          s = re.sub(r'<PageHero.*?/>', '''<PageHero
+                  eyebrow="Fleet Reviews"
+                  title="What the fleet says after the debrief."
+                  lead="Reviews from signed-in members. Every review waits for operator approval before it appears here."
+                  primary={{ label: "Join the base", href: "/auth", variant: "primary" }}
+                  secondary={{ label: "Read fleet stories", href: "/stories", variant: "ghost" }}
+                />''', s, flags=re.S)
+          s = re.sub(r'      \{/\* ---- Aggregate strip.*?      \{/\* ---- CTA band', '      {/* ---- CTA band', s, flags=re.S)
+          s = re.sub(r'\n        <p className="text-uf-muted mt-6 text-xs leading-5">\n          Structured data for this page:.*?</p>\n', '\n', s, flags=re.S)
+          s = s.replace('Member submissions, approved and logged.', 'Member reviews, approved and published.')
+          s = s.replace('Sent through the form below and cleared by an operator. The curated\n          Signal Log above stays separate.', 'Sent through the form and cleared by an operator before publishing.')
+          s = s.replace('// Member submissions — Convex-backed, operator-approved. Separate from the\n// curated Signal Log above: that set is static and feeds the JSON-LD (it has\n// to be, because the build-time prerender has no Convex access), so these two\n// blocks are intentionally not merged.', '// Member reviews — Convex-backed and operator-approved.')
+          s = s.replace('placeholder="The canon review is the whole thing."', 'placeholder="What changed for you on the base?"')
+          s = s.replace('placeholder="Nightingale"', 'placeholder="Your call sign"')
+          s = s.replace('placeholder="Lore Archivist"', 'placeholder="Your duty station"')
+          p.write_text(s)
+          print('B ok')
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/pages/Reviews.tsx
+          git commit -m "fix(reviews): show only real approved member reviews"
+          git rm -q .github/workflows/apply-fix-b.yml
+          git commit -m "chore: remove temporary workflow"
+          git push origin HEAD:main
