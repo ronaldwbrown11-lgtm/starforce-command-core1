@@ -59,6 +59,8 @@ import type * as labs from "../labs.js";
 import type * as loreLibrary from "../loreLibrary.js";
 import type * as messages from "../messages.js";
 import type * as missions from "../missions.js";
+import type * as newsletter from "../newsletter.js";
+import type * as newsletterEmail from "../newsletterEmail.js";
 import type * as nighthawk from "../nighthawk.js";
 import type * as operator from "../operator.js";
 import type * as progression from "../progression.js";
@@ -157,6 +159,8 @@ declare const fullApi: ApiFromModules<{
   loreLibrary: typeof loreLibrary;
   messages: typeof messages;
   missions: typeof missions;
+  newsletter: typeof newsletter;
+  newsletterEmail: typeof newsletterEmail;
   nighthawk: typeof nighthawk;
   operator: typeof operator;
   progression: typeof progression;

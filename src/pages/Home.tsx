@@ -27,6 +27,7 @@ import {
 } from "@/components/uf";
 import { ScrollReveal, ScaleReveal } from "@/hooks/use-scroll-reveal";
 import { LiveCommandStrip } from "@/components/widgets/LiveCommandStrip";
+import NewsletterSignup from "@/components/NewsletterSignup";
 import { Player } from "@/pages/Videos";
 import { VOICE } from "@/lib/voice";
 import goldPlateUrl from "@/assets/gold-plate-texture.jpg";
@@ -286,6 +287,9 @@ export default function Home() {
           />
         </div>
       </section>
+
+      {/* =========== NEWSLETTER SIGN-UP (free briefing dossier) ========== */}
+      <NewsletterSignup />
 
       {/* =========== LIVE COMMAND STRIP (telemetry + sector chatter) ====== */}
       <LiveCommandStrip />

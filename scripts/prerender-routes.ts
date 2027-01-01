@@ -167,6 +167,13 @@ const ROUTES: Route[] = [
       "Dispatches, dev logs, and announcements from Star Force Command.",
   },
   {
+    path: "/dossier",
+    title: "Briefing Dossier — Star Force Base 1198",
+    h1: "Star Force Base 1198 — Briefing Dossier",
+    description:
+      "A declassified briefing on Star Force Base 1198: operational context, the Kai Meridian personnel file, and the graviton propulsion technology note.",
+  },
+  {
     path: "/reviews",
     title: "Fleet Reviews | Star Force Base 1198",
     h1: "What the fleet says after the debrief.",

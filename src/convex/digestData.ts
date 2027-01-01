@@ -45,6 +45,25 @@ export const weeklyDigestData = internalQuery({
         name: u.displayName ?? u.email!.split("@")[0] ?? "Recruit",
       }));
 
+    // Public newsletter subscribers (no account required). Skip anyone who
+    // already gets the digest through a member account, and anyone who
+    // unsubscribed.
+    const seenEmails = new Set(subscribers.map((s) => s.email.toLowerCase()));
+    if (subscribers.length < MAX_SUBSCRIBERS) {
+      const publicRows = await ctx.db.query("newsletterSubscribers").collect();
+      for (const row of publicRows) {
+        if (row.unsubscribedAt) continue;
+        const key = row.email.toLowerCase();
+        if (seenEmails.has(key)) continue;
+        seenEmails.add(key);
+        subscribers.push({
+          email: row.email,
+          name: row.name ?? row.email.split("@")[0] ?? "Recruit",
+        });
+        if (subscribers.length >= MAX_SUBSCRIBERS) break;
+      }
+    }
+
     const [stories, lore, transmissions, missions, events, threads] =
       await Promise.all([
         (await ctx.db.query("stories").collect()).filter(

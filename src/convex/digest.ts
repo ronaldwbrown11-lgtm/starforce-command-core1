@@ -36,6 +36,7 @@ function digestHtml(data: {
   events: { title: string; scheduledAt: number }[];
   threads: { title: string; slug: string }[];
   weekStart: number;
+  unsubscribeUrl: string;
 }): string {
   const row = (
     label: string,
@@ -88,7 +89,7 @@ function digestHtml(data: {
             </td></tr>
           </td></tr>
           <tr><td style="padding:16px 28px;border-top:1px solid #1E2430;font-size:12px;color:#7A8794">
-            You're receiving this because of your Star Force Base 1198 account. Sign in and open the Account page to opt out of future digests.
+            You're receiving this because you asked for updates from Star Force Base 1198. <a href="${data.unsubscribeUrl}" style="color:#00E5FF;text-decoration:none">Unsubscribe</a>.
           </td></tr>
         </table>
       </td></tr>
@@ -112,7 +113,11 @@ export const sendWeeklyDigest = internalAction({
           from: FROM,
           to: sub.email,
           subject: `Weekly Fleet Digest — ${new Date(data.weekStart).toLocaleDateString(undefined, { month: "long", day: "numeric" })}`,
-          html: digestHtml({ ...data, name: sub.name }),
+          html: digestHtml({
+            ...data,
+            name: sub.name,
+            unsubscribeUrl: `${SITE_URL}/unsubscribe?email=${encodeURIComponent(sub.email)}`,
+          }),
         });
         if (result.error) {
           failed += 1;

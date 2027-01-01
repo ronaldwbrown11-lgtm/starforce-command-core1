@@ -45,6 +45,8 @@ import Collection from "@/pages/Collection";
 import Awards from "@/pages/Awards";
 import Wings from "@/pages/Wings";
 import HonorWall from "@/pages/HonorWall";
+import Dossier from "@/pages/Dossier";
+import Unsubscribe from "@/pages/Unsubscribe";
 import Reviews from "@/pages/Reviews";
 import BlogPage from "@/pages/Blog";
 import BlogDetailPage from "@/pages/BlogDetail";
@@ -90,6 +92,7 @@ export type PublicPageRoute = {
 export const PUBLIC_ROUTES: PublicPageRoute[] = [
   // ---- Landing & content -------------------------------------------------
   { path: "/", label: "Home", element: <Home /> },
+  { path: "/dossier", label: "Briefing Dossier", element: <Dossier /> },
   { path: "/universe", label: "Universe Overview", element: <UniverseOverview /> },
   { path: "/stories", label: "Stories", element: <Stories /> },
   { path: "/stories/:slug", label: "Story", element: <StoryDetail />, appearance: false },
@@ -178,4 +181,5 @@ export const PUBLIC_ROUTES: PublicPageRoute[] = [
   { path: "/privacy", label: "Privacy", element: <Privacy /> },
   { path: "/terms", label: "Terms", element: <Terms /> },
   { path: "/accessibility", label: "Accessibility", element: <Accessibility /> },
+  { path: "/unsubscribe", label: "Unsubscribe", element: <Unsubscribe />, appearance: false },
 ];

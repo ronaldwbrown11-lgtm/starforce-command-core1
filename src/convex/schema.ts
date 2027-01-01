@@ -2135,6 +2135,16 @@ const schema = defineSchema(
       order: v.number(),
     }).index("by_user", ["userId"]),
 
+    // Public newsletter list — visitors who ask for the free briefing dossier
+    // and the Monday digest. No account required.
+    newsletterSubscribers: defineTable({
+      email: v.string(),
+      name: v.optional(v.string()),
+      source: v.optional(v.string()),
+      createdAt: v.number(),
+      unsubscribedAt: v.optional(v.number()),
+    }).index("by_email", ["email"]),
+
     // Site reviews — submissions made on /reviews. Operators approve before
     // anything renders publicly; only `status: "approved"` is ever returned
     // to the public query, so a pending draft can't leak onto the page.
