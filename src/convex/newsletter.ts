@@ -45,6 +45,11 @@ export const subscribe = mutation({
         if (name && name !== existing.name) {
           await ctx.db.patch(existing._id, { name });
         }
+        // Resend the welcome dossier on a repeat sign-up (rate limited above).
+        await ctx.scheduler.runAfter(0, internal.newsletterEmail.sendWelcomeEmail, {
+          email,
+          name: name ?? existing.name,
+        });
         return { ok: true, already: true };
       }
       await ctx.db.patch(existing._id, {
