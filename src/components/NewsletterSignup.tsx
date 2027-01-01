@@ -1,5 +1,4 @@
 import { useState, type FormEvent } from "react";
-import { Link } from "react-router";
 import { useMutation } from "convex/react";
 import { toast } from "sonner";
 import { Mail, Send } from "lucide-react";
@@ -56,17 +55,12 @@ export default function NewsletterSignup() {
             </h2>
             <p className="mt-2 max-w-2xl text-sm text-uf-muted">
               Get the Star Force Base 1198 briefing dossier by email. It includes
-              the Kai Meridian personnel file, the graviton propulsion technology
-              note, and links into the archive.
+              the Kai Meridian personnel file and the graviton propulsion
+              technology note.
             </p>
             <p className="mt-2 text-xs text-uf-muted">
               Then one email each Monday with new stories, lore, videos, missions,
               and upcoming events. Unsubscribe anytime.
-            </p>
-            <p className="mt-2 text-xs">
-              <Link to="/dossier" className="text-[var(--uf-cyan)]">
-                Preview the dossier
-              </Link>
             </p>
           </div>
 
@@ -78,11 +72,7 @@ export default function NewsletterSignup() {
               >
                 <p className="font-semibold">Dossier sent.</p>
                 <p className="mt-1 text-uf-muted text-xs">
-                  Check your inbox for the briefing.{" "}
-                  <Link to="/dossier" className="text-[var(--uf-cyan)]">
-                    Read it now
-                  </Link>
-                  .
+                  Check your inbox for the briefing.
                 </p>
               </div>
             ) : (

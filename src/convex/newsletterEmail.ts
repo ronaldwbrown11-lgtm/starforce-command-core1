@@ -61,12 +61,9 @@ function dossierHtml(name: string, email: string): string {
             <p style="margin:0"><strong>Power allocation:</strong> Engaging combat shields at maximum output during a jump transition risks critical capacitor overload.</p>`,
           )}
           ${section(
-            "Section 4 — Continue the Archive",
-            `<p style="margin:0 0 8px"><a href="${SITE_URL}/dossier" style="color:#00E5FF;text-decoration:none">Read the dossier online</a></p>
-            <p style="margin:0 0 6px"><a href="${SITE_URL}/fleet-registry" style="color:#00E5FF;text-decoration:none">Fleet and personnel registries</a></p>
-            <p style="margin:0 0 6px"><a href="${SITE_URL}/stories" style="color:#00E5FF;text-decoration:none">Stories from the fleet</a></p>
-            <p style="margin:0 0 6px"><a href="${SITE_URL}/map" style="color:#00E5FF;text-decoration:none">Star Atlas</a></p>
-            <p style="margin:0"><a href="${SITE_URL}/first-watch" style="color:#00E5FF;text-decoration:none">Start First Watch</a></p>`,
+            "Section 4 — Next Dispatches",
+            `<p style="margin:0 0 8px">Keep this dossier on file. New stories, lore, videos, missions, and events arrive in your Monday digest.</p>
+            <p style="margin:0">More files wait on the base. Open the command center when you want to explore.</p>`,
           )}
           <tr><td style="padding:22px 28px 8px">
             <a href="${SITE_URL}/" style="display:inline-block;background:#00E5FF;color:#001018;text-decoration:none;font-weight:700;padding:12px 24px;border-radius:8px">Open the command center</a>
