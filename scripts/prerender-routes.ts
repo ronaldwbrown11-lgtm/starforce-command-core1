@@ -38,7 +38,6 @@ import path from "node:path";
 // Review content + schema builders are imported from the app's single source
 // of truth so the JSON-LD emitted here can never drift from what /reviews
 // actually renders (Google requires markup to match visible content).
-import { reviewsGraphJsonLd } from "../src/lib/reviews";
 
 const SITE = "https://starforcebase1198.com";
 const distDir = path.resolve("dist");
@@ -169,11 +168,10 @@ const ROUTES: Route[] = [
   },
   {
     path: "/reviews",
-    title: "The Signal Log — What Cadets and Creators Say | Star Force Base 1198",
+    title: "Fleet Reviews | Star Force Base 1198",
     h1: "What the fleet says after the debrief.",
     description:
-      "Transmissions from Star Force operators: what the canon review, the Star Atlas, and life on the base are actually like — plus how to add yours.",
-    jsonLd: reviewsGraphJsonLd(),
+      "Reviews from Star Force Base 1198 members, approved by an operator before publishing — plus how to add yours.",
   },
   {
     path: "/faqs",

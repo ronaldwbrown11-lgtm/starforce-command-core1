@@ -63,81 +63,7 @@ export function googleReviewUrl(): string {
   );
 }
 
-export const REVIEWS: FleetReview[] = [
-  {
-    id: "signal-nightingale",
-    headline: "The canon review is the whole thing.",
-    quote:
-      "I came for one story and stayed for the review. Nothing else I write gets this kind of read — an operator flagged a continuity break at 0200 hours and I fixed it before publication. That does not happen anywhere else.",
-    name: "Rhea Vance",
-    callSign: "Nightingale",
-    role: "Lore Archivist",
-    tenure: "3 years on the base",
-    received: "2026-08-14",
-    rating: 5,
-    featured: true,
-  },
-  {
-    id: "signal-meridian",
-    headline: "It's the map that got me.",
-    quote:
-      "I charted one system on a dare. Now I run a sector and my crew knows it better than I do. The Atlas makes collaboration feel like exploration instead of a shared document.",
-    name: "Jax Okonkwo",
-    callSign: "Meridian",
-    role: "Cartographers' Guild",
-    tenure: "2 years on the base",
-    received: "2026-07-02",
-    rating: 5,
-  },
-  {
-    id: "signal-longbow",
-    headline: "I've never been this deep in my own universe.",
-    quote:
-      "Three promotions, one featured transmission, and a reference file I actually maintain now. The base doesn't hand you rank — it makes you earn it, and that is exactly why people stay.",
-    name: "Priya Sandoval",
-    callSign: "Longbow",
-    role: "Signal Corps",
-    tenure: "18 months on the base",
-    received: "2026-06-19",
-    rating: 5,
-  },
-  {
-    id: "signal-halcyon",
-    headline: "My drafts finally have readers.",
-    quote:
-      "I wrote into the void for years. Here a submission gets comments from people who know the difference between a hull class and a hull designation. The feedback is specific, and it made me better.",
-    name: "Tomas Reiner",
-    callSign: "Halcyon",
-    role: "Fleet Stories author",
-    tenure: "11 months on the base",
-    received: "2026-05-27",
-    rating: 5,
-  },
-  {
-    id: "signal-kestrel",
-    headline: "The economy never felt like a grind.",
-    quote:
-      "Credits buy frames and titles, never influence. I've watched every moderation call and nobody has ever bought their way into a decision. That fairness is rarer than it sounds.",
-    name: "Aiko Tanaka",
-    callSign: "Kestrel",
-    role: "Sector Patrol",
-    tenure: "2 years on the base",
-    received: "2026-04-09",
-    rating: 4,
-  },
-  {
-    id: "signal-orrery",
-    headline: "New cadets pick it up in a day.",
-    quote:
-      "I run a group and I used to hand-hold every recruit. The Cadet Manual and First Watch do it for me now — people show up already knowing ranks, credits, and where to submit.",
-    name: "Marcus Delgado",
-    callSign: "Orrery",
-    role: "Bridge Council",
-    tenure: "4 years on the base",
-    received: "2026-03-21",
-    rating: 5,
-  },
-];
+export const REVIEWS: FleetReview[] = [];
 
 /** Ratings are derived from `REVIEWS` — nothing here is authored by hand. */
 export function reviewAggregate(): {
@@ -210,12 +136,12 @@ export const REVIEWS_FAQ: ReadonlyArray<{ question: string; answer: string }> = 
   {
     question: "Are these reviews from real members?",
     answer:
-      "Yes. Every transmission in the log comes from a signed-in operator, published with their permission and shown under the name they use on the base.",
+      "Yes. Every review comes from a signed-in member and waits for operator approval before it appears. Nothing is invented.",
   },
   {
     question: "How do I add my own review?",
     answer:
-      "Open the Signal Log, transmit yours through the link on the page, or leave one on our Google listing. Both routes reach the same queue for review.",
+      "Sign in and use the review form on this page, or leave one on our Google listing. Reviews sent here wait for operator approval first.",
   },
   {
     question: "Does Star Force pay for or reward reviews?",
