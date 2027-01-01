@@ -1,0 +1,42 @@
+name: apply-fix-a
+on:
+  push:
+    paths:
+      - .github/workflows/apply-fix-a.yml
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Edit files
+        run: |
+          python3 - <<'PY'
+          import re, pathlib
+          p = pathlib.Path('src/lib/reviews.ts'); s = p.read_text()
+          s = re.sub(r'export const REVIEWS: FleetReview\[\] = \[.*?\n\];', 'export const REVIEWS: FleetReview[] = [];', s, flags=re.S)
+          s = s.replace('Yes. Every transmission in the log comes from a signed-in operator, published with their permission and shown under the name they use on the base.', 'Yes. Every review comes from a signed-in member and waits for operator approval before it appears. Nothing is invented.')
+          s = s.replace('Open the Signal Log, transmit yours through the link on the page, or leave one on our Google listing. Both routes reach the same queue for review.', 'Sign in and use the review form on this page, or leave one on our Google listing. Reviews sent here wait for operator approval first.')
+          p.write_text(s)
+          p = pathlib.Path('src/pages/Home.tsx'); s = p.read_text()
+          s = s.replace('import { REVIEWS, reviewAggregate } from "@/lib/reviews";\n', '')
+          s = re.sub(r'      \{/\* =========== SIGNAL LOG.*?      \{/\* =========== CONTINUE', '      {/* =========== CONTINUE', s, flags=re.S)
+          p.write_text(s)
+          p = pathlib.Path('scripts/prerender-routes.ts'); s = p.read_text()
+          s = s.replace('import { reviewsGraphJsonLd } from "../src/lib/reviews";\n', '')
+          s = s.replace('    title: "The Signal Log — What Cadets and Creators Say | Star Force Base 1198",', '    title: "Fleet Reviews | Star Force Base 1198",')
+          s = s.replace('      "Transmissions from Star Force operators: what the canon review, the Star Atlas, and life on the base are actually like — plus how to add yours.",\n    jsonLd: reviewsGraphJsonLd(),', '      "Reviews from Star Force Base 1198 members, approved by an operator before publishing — plus how to add yours.",')
+          p.write_text(s)
+          print('A ok')
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/lib/reviews.ts src/pages/Home.tsx scripts/prerender-routes.ts
+          git commit -m "fix(reviews): remove fake reviews from home and prerender"
+          git rm -q .github/workflows/apply-reviews-fix.yml .github/workflows/apply-fix-a.yml
+          git commit -m "chore: remove temporary workflows"
+          git push origin HEAD:main
