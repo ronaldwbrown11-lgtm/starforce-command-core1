@@ -1,4 +1,8 @@
-name: apply-dmailon:  push:    paths:      - .github/workflows/apply-dmail.yml
+name: apply-dmail
+on:
+  push:
+    paths:
+      - .github/workflows/apply-dmail.yml
 permissions:
   contents: write
 jobs:
