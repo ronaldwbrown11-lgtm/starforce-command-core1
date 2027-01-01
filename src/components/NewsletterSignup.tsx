@@ -54,9 +54,9 @@ export default function NewsletterSignup() {
               Start with the declassified dossier.
             </h2>
             <p className="mt-2 max-w-2xl text-sm text-uf-muted">
-              Get the Star Force Base 1198 briefing dossier by email. It includes
-              the Kai Meridian personnel file and the graviton propulsion
-              technology note.
+              Get the Star Force Base 1198 briefing dossier as a PDF by email.
+              It includes the Kai Meridian personnel file and the graviton
+              propulsion technology note.
             </p>
             <p className="mt-2 text-xs text-uf-muted">
               Then one email each Monday with new stories, lore, videos, missions,

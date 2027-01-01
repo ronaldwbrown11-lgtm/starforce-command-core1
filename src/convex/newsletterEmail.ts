@@ -37,6 +37,7 @@ function dossierHtml(name: string, email: string): string {
           <tr><td style="padding:28px 28px 16px">
             <h1 style="margin:0 0 8px;font-size:20px;font-weight:600;color:#F5F9FF">Welcome aboard, ${escapeHtml(name)}</h1>
             <p style="margin:0;font-size:14px;line-height:1.6;color:#B7C3D0">Here is your declassified briefing dossier. Keep it on file. New stories, lore, videos, missions, and events reach your inbox in the Monday digest.</p>
+            <p style="margin:10px 0 0;font-size:13px;line-height:1.6;color:#E6D08A">The full dossier is attached to this email as a PDF.</p>
             <p style="margin:8px 0 0;font-size:12px;color:#7A8794">Document ID: SF-1198-CMD-004 · Clearance: Declassified / Public Briefing</p>
           </td></tr>
           ${section(
@@ -87,12 +88,28 @@ export const sendWelcomeEmail = internalAction({
     const resend = new Resend(apiKey);
     const displayName =
       args.name?.trim() || args.email.split("@")[0] || "Recruit";
+    let pdf: Buffer | undefined;
+    try {
+      const res = await fetch(`${SITE_URL}/dossier.pdf`);
+      if (res.ok) pdf = Buffer.from(await res.arrayBuffer());
+      else console.error("Dossier PDF fetch failed:", res.status);
+    } catch (error) {
+      console.error("Dossier PDF fetch failed:", error);
+    }
     try {
       const result = await resend.emails.send({
         from: FROM,
         to: args.email,
-        subject: "Your Star Force Base 1198 briefing dossier",
+        subject: "Your Star Force Base 1198 briefing dossier (PDF attached)",
         html: dossierHtml(displayName, args.email),
+        attachments: pdf
+          ? [
+              {
+                filename: "Star-Force-Base-1198-Briefing-Dossier.pdf",
+                content: pdf,
+              },
+            ]
+          : undefined,
       });
       if (result.error) return { ok: false, reason: "send_failed" };
       return { ok: true };

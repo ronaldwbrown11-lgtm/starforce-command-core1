@@ -1,4 +1,4 @@
-import { Printer } from "lucide-react";
+import { Download, Printer } from "lucide-react";
 import { Link } from "react-router";
 import { SiteShell, PageHero, HoloCard, NeonButton } from "@/components/uf";
 import { usePageMeta } from "@/hooks/use-page-meta";
@@ -213,6 +213,12 @@ export default function Dossier() {
               the Monday fleet digest.
             </p>
             <div className="flex flex-wrap gap-3">
+              <a href="/dossier.pdf" download className="uf-btn uf-btn--ghost">
+                <span>
+                  <Download className="mr-2 inline h-4 w-4" aria-hidden />
+                  Download PDF
+                </span>
+              </a>
               <NeonButton variant="ghost" type="button" onClick={() => window.print()}>
                 <Printer className="mr-2 h-4 w-4" aria-hidden />
                 Print / save as PDF
