@@ -1,0 +1,26 @@
+name: fix-ship-confirm
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Fetch updated file
+        run: |
+          curl -fsSL -o src/components/ships/ShipAssignmentFlow.tsx "https://fabulous-hawk-161.convex.cloud/api/storage/83b21fd7-5748-493f-8e2a-300a59aa954c"
+      - name: Verify checksum
+        run: |
+          echo "9172c7dc6e5c69e18b136478e696b475608bd7b8  src/components/ships/ShipAssignmentFlow.tsx" | sha1sum -c -
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/components/ships/ShipAssignmentFlow.tsx
+          git rm --ignore-unmatch .github/workflows/fix-ship-confirm.yml
+          git commit -m "fix: enable Assign ship button on confirm step"
+          git push origin HEAD:main
