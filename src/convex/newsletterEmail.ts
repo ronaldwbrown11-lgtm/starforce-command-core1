@@ -41,11 +41,11 @@ function dossierHtml(name: string, email: string): string {
             <p style="margin:8px 0 0;font-size:12px;color:#7A8794">Document ID: SF-1198-CMD-004 · Clearance: Declassified / Public Briefing</p>
           </td></tr>
           ${section(
-            "Section 1 — Operational Context",
+            "Section 1 — Record Opening",
             `<p style="margin:0">By the 30th century, humanity's survival is decided in the deep-space corridors between star systems. This dossier collects key background intelligence on the ships, people, and technology of Star Force Base 1198: from graviton propulsion drives to frontline engagements fought by Star Force and Ultra Force units.</p>`,
           )}
           ${section(
-            "Section 2 — Priority Personnel File",
+            "Section 2 — Service Record: Kai Meridian",
             `<p style="margin:0 0 6px"><strong style="color:#F5F9FF">Name:</strong> Kai Meridian<br/>
             <strong style="color:#F5F9FF">Affiliation:</strong> Star Force — Frontline Command<br/>
             <strong style="color:#F5F9FF">Status:</strong> Active / Field Deployed</p>
@@ -53,7 +53,7 @@ function dossierHtml(name: string, email: string): string {
             <blockquote style="margin:10px 0 0;padding:10px 14px;border-left:3px solid #E6A817;background:#16181D;border-radius:6px;color:#D7DFE8">“Do not judge Meridian by the parade ground manual. Read the after-action reports.”<br/><span style="font-size:12px;color:#7A8794">— Commander's note</span></blockquote>`,
           )}
           ${section(
-            "Section 3 — Technology Note",
+            "Section 3 — Graviton Propulsion Record",
             `<p style="margin:0 0 6px"><strong style="color:#F5F9FF">Designation:</strong> Graviton Propulsion System<br/>
             <strong style="color:#F5F9FF">Classification:</strong> Strategic fleet asset</p>
             <p style="margin:0 0 10px">Conventional thrust engines made multi-system transit impractical for sustained military campaigns. Graviton drives manipulate localized gravity wells. This lets capital ships and rapid-response vessels cross vast distances while reducing inertial strain on the crew.</p>
