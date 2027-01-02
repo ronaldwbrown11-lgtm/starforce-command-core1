@@ -37,7 +37,7 @@ function dossierHtml(name: string, email: string): string {
           <tr><td style="padding:28px 28px 16px">
             <h1 style="margin:0 0 8px;font-size:20px;font-weight:600;color:#F5F9FF">Welcome aboard, ${escapeHtml(name)}</h1>
             <p style="margin:0;font-size:14px;line-height:1.6;color:#B7C3D0">Here is your declassified briefing dossier. Keep it on file. New stories, lore, videos, missions, and events reach your inbox in the Monday digest.</p>
-            <p style="margin:10px 0 0;font-size:13px;line-height:1.6;color:#E6D08A">Two PDFs are attached to this email: the Kai Meridian service record and the separate graviton propulsion technical record.</p>
+            <p style="margin:10px 0 0;font-size:13px;line-height:1.6;color:#E6D08A">Two PDFs are attached to this email: the Rita DeAngelo service record and the separate graviton propulsion technical record.</p>
             <p style="margin:8px 0 0;font-size:12px;color:#7A8794">Documents: SF-1198-CMD-004 · SF-1198-CMD-005 · Clearance: Declassified / Public Briefing</p>
           </td></tr>
           ${section(
@@ -45,12 +45,14 @@ function dossierHtml(name: string, email: string): string {
             `<p style="margin:0">By the 30th century, humanity's survival is decided in the deep-space corridors between star systems. This dossier collects key background intelligence on the ships, people, and technology of Star Force Base 1198: from graviton propulsion drives to frontline engagements fought by Star Force and Ultra Force units.</p>`,
           )}
           ${section(
-            "Section 2 — Service Record: Kai Meridian",
-            `<p style="margin:0 0 6px"><strong style="color:#F5F9FF">Name:</strong> Kai Meridian<br/>
-            <strong style="color:#F5F9FF">Affiliation:</strong> Star Force — Frontline Command<br/>
-            <strong style="color:#F5F9FF">Status:</strong> Active / Field Deployed</p>
-            <p style="margin:0 0 10px">A central figure in the events documented in <em>Star Force: War Front</em>. Known for operating under extreme tactical pressure when standard fleet doctrine fails. Field reports note unorthodox decision-making during deep-space engagements, often turning losing skirmishes into strategic holds.</p>
-            <blockquote style="margin:10px 0 0;padding:10px 14px;border-left:3px solid #E6A817;background:#16181D;border-radius:6px;color:#D7DFE8">“Do not judge Meridian by the parade ground manual. Read the after-action reports.”<br/><span style="font-size:12px;color:#7A8794">— Commander's note</span></blockquote>`,
+            "Section 2 — Service Record: Rita DeAngelo",
+            `<p style="margin:0 0 6px"><strong style="color:#F5F9FF">Name:</strong> Rita DeAngelo<br/>
+            <strong style="color:#F5F9FF">Rank:</strong> Lieutenant Commander<br/>
+            <strong style="color:#F5F9FF">Service Number:</strong> SF-OMEGA-7741-RD<br/>
+            <strong style="color:#F5F9FF">Current Assignment:</strong> CO, U.S.S. Starina V 5th Fleet<br/>
+            <strong style="color:#F5F9FF">Augmentation:</strong> OMEGA - Full Cybernetic Frame (99.4% Neural Integration)</p>
+            <p style="margin:0 0 10px">Starforce Academy enrollment in 2989. Fighter pilot in the 7th Tactical Wing. Flight instructor at Lontoc Starbase Academy. Survived the Battle of Lontoc Corridor and completed the OMEGA Cybernetic Reconstruction Program. Chief Helmsman of the U.S.S. Necromancer, then field promotion to Captain. Commanding Officer of the U.S.S. Starina V since 2998. The attached PDF holds the full service record.</p>
+            <blockquote style="margin:10px 0 0;padding:10px 14px;border-left:3px solid #E6A817;background:#16181D;border-radius:6px;color:#D7DFE8">“Captain DeAngelo commands with the precision of a surgeon and the instincts of a predator.”<br/><span style="font-size:12px;color:#7A8794">— Fleet Admiral Maren Okafor, Psych Profile assessment</span></blockquote>`,
           )}
           ${section(
             "Section 3 — Technical Record: Graviton Propulsion System (separate record, SF-1198-CMD-005)",
@@ -92,7 +94,7 @@ export const sendWelcomeEmail = internalAction({
     const files: { path: string; filename: string }[] = [
       {
         path: "/dossier.pdf",
-        filename: "Star-Force-Base-1198-Service-Record-Kai-Meridian.pdf",
+        filename: "Star-Force-Base-1198-Service-Record-Rita-DeAngelo.pdf",
       },
       {
         path: "/graviton-record.pdf",

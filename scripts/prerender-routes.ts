@@ -171,7 +171,7 @@ const ROUTES: Route[] = [
     title: "Briefing Dossier — Star Force Base 1198",
     h1: "Star Force Base 1198 — Briefing Dossier",
     description:
-      "A declassified briefing on Star Force Base 1198: operational context, the Kai Meridian personnel file, and the graviton propulsion technology note.",
+      "A declassified briefing on Star Force Base 1198: operational context, the Rita DeAngelo personnel file, and the graviton propulsion technology note.",
   },
   {
     path: "/reviews",

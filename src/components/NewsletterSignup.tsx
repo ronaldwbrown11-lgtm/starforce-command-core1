@@ -55,7 +55,7 @@ export default function NewsletterSignup() {
             </h2>
             <p className="mt-2 max-w-2xl text-sm text-uf-muted">
               Get the Star Force Base 1198 records as PDFs by email. It includes
-              the Kai Meridian service record and a separate graviton
+              the Rita DeAngelo service record and a separate graviton
               propulsion technical record.
             </p>
             <p className="mt-2 text-xs text-uf-muted">

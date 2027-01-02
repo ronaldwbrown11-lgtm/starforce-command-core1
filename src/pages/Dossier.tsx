@@ -6,14 +6,14 @@ import { usePageMeta } from "@/hooks/use-page-meta";
 /**
  * Public briefing dossier — the free lead magnet offered on the opening page
  * and sent in the newsletter welcome email. Canon-safe: uses only confirmed
- * canon references (Kai Meridian, Graviton Propulsion System, Star Force: War
+ * canon references (Rita DeAngelo, Graviton Propulsion System, Star Force: War
  * Front, 30th Century Man: The Star Force Files) and no invented specs.
  */
 export default function Dossier() {
   usePageMeta({
     title: "Briefing Dossier — Star Force Base 1198",
     description:
-      "A declassified briefing on Star Force Base 1198: operational context, the Kai Meridian service record, and a separate technical record on graviton propulsion.",
+      "A declassified briefing on Star Force Base 1198: operational context, the Rita DeAngelo service record, and a separate technical record on graviton propulsion.",
     canonical: "https://starforcebase1198.com/dossier",
   });
 
@@ -22,7 +22,7 @@ export default function Dossier() {
       <PageHero
         eyebrow="Declassified / Public Briefing"
         title="Star Force Base 1198 — Briefing Dossier"
-        lead="A short briefing for new personnel: the 30th-century frontier, the Kai Meridian service record, and a separate technical record on graviton propulsion."
+        lead="A short briefing for new personnel: the 30th-century frontier, the Rita DeAngelo service record, and a separate technical record on graviton propulsion."
         primary={{ label: "Get new briefings", href: "/#newsletter", variant: "primary" }}
         secondary={{ label: "Explore the archive", href: "/stories", variant: "ghost" }}
       />
@@ -88,35 +88,43 @@ export default function Dossier() {
                 id="dossier-section-2"
                 className="text-base font-semibold uppercase tracking-[0.12em] text-[var(--uf-gold)]"
               >
-                Section 2 — Service Record: Kai Meridian
+                Section 2 — Service Record: Rita DeAngelo
               </h2>
               <dl className="mt-2 grid gap-1">
                 <div className="flex flex-wrap gap-2">
                   <dt className="text-uf-muted">Name:</dt>
-                  <dd className="font-semibold">Kai Meridian</dd>
+                  <dd className="font-semibold">Rita DeAngelo</dd>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <dt className="text-uf-muted">Affiliation:</dt>
-                  <dd>Star Force — Frontline Command</dd>
+                  <dt className="text-uf-muted">Rank:</dt>
+                  <dd>Lieutenant Commander</dd>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <dt className="text-uf-muted">Status:</dt>
-                  <dd>Active / Field Deployed</dd>
+                  <dt className="text-uf-muted">Service Number:</dt>
+                  <dd>SF-OMEGA-7741-RD</dd>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <dt className="text-uf-muted">Current Assignment:</dt>
+                  <dd>CO, U.S.S. Starina V 5th Fleet</dd>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <dt className="text-uf-muted">Augmentation:</dt>
+                  <dd>OMEGA - Full Cybernetic Frame (99.4% Neural Integration)</dd>
                 </div>
               </dl>
               <p className="mt-3 text-uf-muted">
-                A central figure in the events documented in{" "}
-                <em>Star Force: War Front</em>. Meridian is known for operating
-                under extreme tactical pressure when standard fleet doctrine
-                fails. Field reports note a pattern of unorthodox decision-making
-                during deep-space engagements, often turning losing skirmishes
-                into strategic holds.
+                Starforce Academy enrollment in 2989. Fighter pilot in the 7th
+                Tactical Wing. Flight instructor at Lontoc Starbase Academy.
+                Survived the Battle of Lontoc Corridor and completed the OMEGA
+                Cybernetic Reconstruction Program. Chief Helmsman of the
+                U.S.S. Necromancer, then field promotion to Captain. Commanding
+                Officer of the U.S.S. Starina V since 2998.
               </p>
               <blockquote className="mt-3 border-l-2 border-[var(--uf-gold)] bg-[rgba(16,24,39,0.45)] px-4 py-3 text-uf-text">
-                “Do not judge Meridian by the parade ground manual. Read the
-                after-action reports.”
+                “Captain DeAngelo commands with the precision of a surgeon and
+                the instincts of a predator.”
                 <footer className="mt-1 text-xs text-uf-muted">
-                  — Commander's note
+                  — Fleet Admiral Maren Okafor, Psych Profile assessment
                 </footer>
               </blockquote>
             </section>
