@@ -483,28 +483,32 @@ function LoreItemEditorModal({ initial, onClose }: { initial: LoreDraft; onClose
             />
             <StatusPill variant="gold">Embedded via subdomain · frontend mounted from its own URL</StatusPill>
           </div>
-        ) : (
-          <UploadRow
-            label={
-              form.loreType === "image"
-                ? "Image file"
-                : form.loreType === "map"
-                  ? "Map image"
+        ) : null}
+
+        <UploadRow
+          label={
+            form.loreType === "image"
+              ? "Image file"
+              : form.loreType === "map"
+                ? "Map image"
+                : form.loreType === "database"
+                  ? "Canon source document"
                   : "Bible document"
-            }
-            hint={
-              form.loreType === "image" || form.loreType === "map"
-                ? "JPEG · PNG · WebP · AVIF · GIF ≤ 25 MB"
-                : "PDF · DOC · DOCX · TXT · MD · images ≤ 25 MB"
-            }
-            file={file}
-            busy={fileBusy}
-            inputRef={fileInputRef}
-            onPick={() => fileInputRef.current?.click()}
-            onFile={(f) => uploadFile(f, setFile, setFileBusy)}
-            onClear={() => setFile(null)}
-          />
-        )}
+          }
+          hint={
+            form.loreType === "image" || form.loreType === "map"
+              ? "JPEG · PNG · WebP · AVIF · GIF ≤ 25 MB — the canon checker reads this image"
+              : form.loreType === "database"
+                ? "PDF · DOC · DOCX · TXT · MD or image ≤ 25 MB — the canon checker reads this full text. The canon checker pauses when a database has no source document."
+                : "PDF · DOC · DOCX · TXT · MD or image ≤ 25 MB — the canon checker reads this full text"
+          }
+          file={file}
+          busy={fileBusy}
+          inputRef={fileInputRef}
+          onPick={() => fileInputRef.current?.click()}
+          onFile={(f) => uploadFile(f, setFile, setFileBusy)}
+          onClear={() => setFile(null)}
+        />
 
         <UploadRow
           label="Cover thumbnail"

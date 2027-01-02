@@ -26,12 +26,19 @@ import type { CanonLibraryFile } from "./canonFiles";
 // smaller slice instead of failing.
 const MAX_FILE_CHARS = 500000;
 const MAX_TOTAL_FILE_CHARS = 750000;
-const MAX_CANON_CHARS = 900000;
-const MAX_IMAGE_CHARS = 12000;
+const MAX_IMAGE_CHARS = 24000;
 const MAX_ATTACHMENT_CHARS = 200000;
 
 const trimEnv = (s: string | undefined) =>
   (s ?? "").trim().replace(/^['"]|['"]$/g, "");
+
+// Hard ceiling for the complete canon sent to the AI provider in one scan.
+// Env override: CANON_MAX_CHARS (characters). When the full canon is above
+// this, the scan stops with needs_review instead of sending a partial canon.
+const MAX_CANON_CHARS = Math.max(
+  20000,
+  Number(trimEnv(process.env.CANON_MAX_CHARS)) || 400000,
+);
 
 // ---- Image reading (vision model, OpenAI-compatible) --------------------
 
@@ -104,7 +111,12 @@ async function callVisionModel(
   config: VisionConfig,
   model: string,
   imageUrl: string,
-): Promise<{ text?: string; error?: string; retryable?: boolean }> {
+): Promise<{
+  text?: string;
+  error?: string;
+  retryable?: boolean;
+  finishReason?: string;
+}> {
   try {
     const apiRes = await fetch(`${config.baseUrl}/chat/completions`, {
       method: "POST",
@@ -156,7 +168,7 @@ async function callVisionModel(
         retryable: false,
       };
     }
-    return { text };
+    return { text, finishReason: choice?.finish_reason };
   } catch (e) {
     return {
       error: e instanceof Error ? e.message.slice(0, 160) : "unknown error",
@@ -171,14 +183,14 @@ async function describeImage(
   fileName: string,
   mimeType: string,
   config: VisionConfig,
-): Promise<{ text?: string; note?: string }> {
+): Promise<{ text?: string; note?: string; truncated?: boolean }> {
   // Reuse a saved reading when the same image was already read before.
   const cached = await ctx.runQuery(internal.canonScannerHelpers.imageReading, {
     storageId,
   });
   if (cached?.text) {
     console.log(`[canon] image "${fileName}" read from cache`);
-    return { text: cached.text.slice(0, MAX_IMAGE_CHARS) };
+    return { text: cached.text };
   }
 
   let imageUrl: string;
@@ -219,12 +231,18 @@ async function describeImage(
             `[canon] image "${fileName}" read with fallback model ${model}`,
           );
         }
+        const cut =
+          out.finishReason === "length" || out.text.length > MAX_IMAGE_CHARS;
         const text = out.text.slice(0, MAX_IMAGE_CHARS);
-        await ctx.runMutation(
-          internal.canonScannerHelpers.saveImageReading,
-          { storageId, fileName, text, model },
-        );
-        return { text };
+        // Cache only a complete reading. A cut-off reading is re-read next
+        // time and always flags the canon as not fully readable.
+        if (!cut) {
+          await ctx.runMutation(
+            internal.canonScannerHelpers.saveImageReading,
+            { storageId, fileName, text, model },
+          );
+        }
+        return { text, truncated: cut };
       }
       lastNote = `${model}: ${out.error ?? "unknown error"}`;
       console.log(
@@ -249,7 +267,7 @@ async function readCanonFileText(
   ctx: ActionCtx,
   file: CanonLibraryFile,
   vision: VisionConfig | null,
-): Promise<{ text?: string; note?: string; image?: boolean }> {
+): Promise<{ text?: string; note?: string; image?: boolean; truncated?: boolean }> {
   // Image files (maps, plates, scans) → vision reading.
   const imageMime = imageMimeFor(file.mimeType, file.fileName);
   if (imageMime) {
@@ -291,40 +309,57 @@ async function readCanonFileText(
 async function buildLibraryFileCorpus(
   ctx: ActionCtx,
   vision: VisionConfig | null,
-): Promise<string> {
+): Promise<{ text: string; issues: string[] }> {
   const files = await ctx.runQuery(internal.canonFiles.libraryFiles, {});
-  if (!files.length) return "";
+  if (!files.length) return { text: "", issues: [] };
   // Read all files at the same time so slow image readings (and their
   // retries) overlap instead of adding up past the action time limit.
   const results = await Promise.all(
     files.map((f) => readCanonFileText(ctx, f, vision)),
   );
   const blocks: string[] = [];
+  const issues: string[] = [];
   let budget = MAX_TOTAL_FILE_CHARS;
   for (let i = 0; i < files.length; i++) {
-    if (budget <= 0) break;
     const f = files[i];
     const out = results[i];
-    if (out.text) {
-      const trimmed = out.text.slice(0, Math.min(MAX_FILE_CHARS, budget));
-      budget -= trimmed.length;
-      console.log(
-        `[canon] read ${f.fileName} (${out.text.length} chars, used ${trimmed.length})${
-          out.image ? " [image]" : ""
-        }`,
-      );
-      blocks.push(
-        out.image
-          ? `### ${f.title} — ${f.fileName} (IMAGE READING)\n${trimmed}`
-          : `### ${f.title} — ${f.fileName}\n${trimmed}`,
-      );
-    } else {
-      console.log(`[canon] skipped ${f.fileName}: ${out.note}`);
-      blocks.push(`### ${f.title} — ${out.note}`);
+    if (!out.text) {
+      const note = out.note ?? "could not be read";
+      console.log(`[canon] skipped ${f.fileName}: ${note}`);
+      issues.push(`canon file "${f.fileName}" (item "${f.title}"): ${note}`);
+      blocks.push(`### ${f.title} — ${note}`);
+      continue;
     }
+    if (budget <= 0) {
+      issues.push(
+        `canon file "${f.fileName}" (item "${f.title}") was not included — the canon size limit was reached`,
+      );
+      continue;
+    }
+    const allowed = Math.min(MAX_FILE_CHARS, budget);
+    const trimmed = out.text.slice(0, allowed);
+    budget -= trimmed.length;
+    if (out.text.length > trimmed.length || out.truncated) {
+      issues.push(
+        `canon file "${f.fileName}" (item "${f.title}") is longer than the canon limit — it could not be read in full`,
+      );
+    }
+    console.log(
+      `[canon] read ${f.fileName} (${out.text.length} chars, used ${trimmed.length})${
+        out.image ? " [image]" : ""
+      }`,
+    );
+    blocks.push(
+      out.image
+        ? `### ${f.title} — ${f.fileName} (IMAGE READING)\n${trimmed}`
+        : `### ${f.title} — ${f.fileName}\n${trimmed}`,
+    );
   }
-  if (!blocks.length) return "";
-  return `CANON FILE TEXT (uploaded Lore Library documents and image readings)\n=====================================================================\n${blocks.join("\n\n")}`;
+  if (!blocks.length) return { text: "", issues };
+  return {
+    issues,
+    text: `CANON FILE TEXT (uploaded Lore Library documents and image readings)\n=====================================================================\n${blocks.join("\n\n")}`,
+  };
 }
 
 // ---- Submitted manuscript attachments -------------------------------------
@@ -388,9 +423,7 @@ async function readAttachmentText(
   }
 }
 
-// ---- Model call with size fallback ---------------------------------------
-
-const FALLBACK_CAPS = [120000, 24000, 12000];
+// ---- Model call ------------------------------------------------------------
 
 function isLimitError(message: string): boolean {
   return /tokens per minute|token limit|context length|context window|too large|request too big|rate.?limit|413|TPM/i.test(
@@ -500,14 +533,44 @@ export const scanSubmission = action({
     const vision = visionConfig(apiKey);
 
     // ---- build canon corpus + prompt -------------------------------------
+    // Read the COMPLETE canon: every approved Lore Library item, every
+    // attached file's full text and every image reading. If any part of the
+    // canon cannot be read in full, stop and ask for manual review instead of
+    // letting the model judge from a partial canon.
     const corpus = await ctx.runQuery(internal.canonScannerHelpers.getCanonCorpus, {});
-    // Uploaded PDF / DOCX / DOC / text files and image readings add their
-    // full content to the canon, ahead of the database summary.
-    const fileCorpus = await buildLibraryFileCorpus(ctx, vision);
-    const fullCorpus = [fileCorpus, corpus]
-      .filter(Boolean)
-      .join("\n\n")
-      .slice(0, MAX_CANON_CHARS);
+    const libraryStatus = await ctx.runQuery(internal.canonFiles.libraryItems, {});
+    const { text: fileCorpus, issues: fileIssues } = await buildLibraryFileCorpus(ctx, vision);
+    const issues = [...fileIssues];
+    for (const item of libraryStatus) {
+      if (item.loreType === "database" && !item.hasFile) {
+        issues.push(
+          `database canon "${item.title}" has no readable source document attached — upload its canon text as PDF/DOCX/TXT on the item`,
+        );
+      }
+    }
+    if (!corpus || corpus.startsWith("(no canon corpus")) {
+      issues.push("the Lore Library has no approved canon items");
+    }
+    const fullCorpus = [fileCorpus, corpus].filter(Boolean).join("\n\n");
+    if (fullCorpus.length > MAX_CANON_CHARS) {
+      issues.push(
+        `the complete canon is ${fullCorpus.length} characters, above the ${MAX_CANON_CHARS}-character limit — it was not sent in full`,
+      );
+    }
+    if (issues.length) {
+      const blocked: CanonScan = {
+        verdict: "needs_review",
+        summary:
+          "Canon scan paused — the canon database is not fully readable. Manual review required.",
+        model: MODEL,
+        error: `Canon not fully readable: ${issues.join("; ")}`,
+      };
+      await ctx.runMutation(internal.canonScannerHelpers.recordCanonScan, {
+        target,
+        canonScan: blocked,
+      });
+      return { ok: true };
+    }
 
     // Read any attached manuscript so the scanner reviews the actual text,
     // not just the excerpt/description.
@@ -527,42 +590,22 @@ export const scanSubmission = action({
     let scan: CanonScan | undefined;
     let usage = { inputTokens: 0, outputTokens: 0 };
     let lastError = "";
-    const caps = [fullCorpus.length, ...FALLBACK_CAPS];
-    for (let attempt = 0; attempt < caps.length; attempt++) {
-      const cap = caps[attempt];
-      const corpusForTry =
-        attempt === 0
-          ? fullCorpus
-          : `${fullCorpus.slice(0, cap)}${
-              fullCorpus.length > cap
-                ? `\n[canon shortened to ${cap} characters to fit the AI provider's request limit]`
-                : ""
-            }`;
-      const userPrompt = buildUserPrompt({
-        corpus: corpusForTry,
-        title: submission.title,
-        meta: submission.meta,
-        text: scannableText,
-      });
-      try {
-        const out = await callCanonModel(apiKey, userPrompt);
-        scan = out.scan;
-        usage = out.usage;
-        if (attempt > 0) {
-          console.log(
-            `[canon] scan succeeded with shortened canon (${cap} chars) after limit error`,
-          );
-        }
-        break;
-      } catch (e) {
-        lastError = e instanceof Error ? e.message.slice(0, 400) : "unknown_error";
-        if (attempt < caps.length - 1 && isLimitError(lastError)) {
-          console.log(
-            `[canon] provider limit hit (${lastError.slice(0, 120)}); retrying with smaller canon`,
-          );
-          continue;
-        }
-        break;
+    const userPrompt = buildUserPrompt({
+      corpus: fullCorpus,
+      title: submission.title,
+      meta: submission.meta,
+      text: scannableText,
+    });
+    try {
+      const out = await callCanonModel(apiKey, userPrompt);
+      scan = out.scan;
+      usage = out.usage;
+    } catch (e) {
+      lastError = e instanceof Error ? e.message.slice(0, 400) : "unknown_error";
+      // Never retry with a shortened canon — a verdict from partial canon is
+      // not allowed. A provider size or rate limit becomes a manual review.
+      if (isLimitError(lastError)) {
+        lastError = `${lastError} — the canon was not shortened; manual review required.`;
       }
     }
 

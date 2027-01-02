@@ -277,12 +277,12 @@ export const getSubmissionText = internalQuery({
  *
  * The cumulative canon database is the Lore Library: every approved item
  * (operator uploads land as approved, member submissions join on approval)
- * is included, grouped by type so the model can tell a bible from a database
- * or an image plate. Lore entries and published stories follow as supporting
- * canon. Built fresh on every scan, so approving new lore adds it at once.
+ * is included IN FULL, grouped by type so the model can tell a bible from a
+ * database or an image plate. Lore entries and published stories follow as
+ * supporting canon. Built fresh on every scan, so approving new lore adds it
+ * at once. Nothing is cut here: the action checks the total size and refuses
+ * to scan (needs_review) when the canon will not fit in full.
  */
-export const CANON_CORPUS_CHAR_CAP = 300000;
-
 export const getCanonCorpus = internalQuery({
   args: {},
   handler: async (ctx): Promise<string> => {
@@ -292,12 +292,12 @@ export const getCanonCorpus = internalQuery({
         .withIndex("by_status", (q) => q.eq("status", "approved"))
         .order("desc")
         .collect(),
-      ctx.db.query("loreEntries").order("desc").take(60),
+      ctx.db.query("loreEntries").order("desc").collect(),
       ctx.db
         .query("stories")
         .withIndex("by_status", (q) => q.eq("status", "published"))
         .order("desc")
-        .take(40),
+        .collect(),
     ]);
 
     const clean = (s: string | undefined, max: number) =>
@@ -369,10 +369,7 @@ export const getCanonCorpus = internalQuery({
       parts.push(`${sec.label}\n${sec.lines.join("\n")}`);
     }
 
-    let corpus = parts.join("\n\n");
-    if (corpus.length > CANON_CORPUS_CHAR_CAP) {
-      corpus = `${corpus.slice(0, CANON_CORPUS_CHAR_CAP)}\n[canon corpus truncated at ${CANON_CORPUS_CHAR_CAP} characters]`;
-    }
+    const corpus = parts.join("\n\n");
     return (
       corpus || "(no canon corpus recorded yet — treat unknowns as needs_review)"
     );

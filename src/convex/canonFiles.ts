@@ -17,6 +17,24 @@ export type CanonLibraryFile = {
   mimeType: string;
 };
 
+export const libraryItems = internalQuery({
+  args: {},
+  handler: async (ctx) => {
+    const rows = await ctx.db
+      .query("loreLibrary")
+      .withIndex("by_status", (q) => q.eq("status", "approved"))
+      .order("desc")
+      .collect();
+    return rows.map((r) => ({
+      title: r.title,
+      loreType: r.loreType,
+      hasFile: Boolean(r.fileStorageId && r.fileMeta),
+      fileName: r.fileMeta?.fileName ?? null,
+      databaseUrl: r.databaseUrl ?? null,
+    }));
+  },
+});
+
 export const libraryFiles = internalQuery({
   args: {},
   handler: async (ctx): Promise<CanonLibraryFile[]> => {
