@@ -65,7 +65,8 @@ export function ShipAssignmentFlow({
     (step === 1 && !!shipClass) ||
     (step === 2 && !!role) ||
     (step === 3 && !!group) ||
-    step === 4; // name is optional
+    step === 4 || // name is optional
+    (step === 5 && !!shipClass && !!role && !!group); // confirm
 
   const pickCategory = (c: ShipCategory) => {
     setCategory(c);
