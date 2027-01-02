@@ -1,0 +1,34 @@
+name: set-dossier
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Fetch updated files
+        run: |
+          curl -fsSL -o public/dossier.pdf "https://fabulous-hawk-161.convex.cloud/api/storage/6aa468c6-5133-4968-8be9-2cb422be233d"
+          curl -fsSL -o src/pages/Dossier.tsx "https://fabulous-hawk-161.convex.cloud/api/storage/6eab3c5f-3c2a-40bd-a378-145e03524944"
+          curl -fsSL -o src/convex/newsletterEmail.ts "https://fabulous-hawk-161.convex.cloud/api/storage/ec6f639d-163c-47a0-9210-cb645b789dfb"
+          curl -fsSL -o src/components/NewsletterSignup.tsx "https://fabulous-hawk-161.convex.cloud/api/storage/f15118ab-7e2a-437a-b8ea-fde5db1951a8"
+          curl -fsSL -o scripts/prerender-routes.ts "https://fabulous-hawk-161.convex.cloud/api/storage/0524d366-a1a7-4f99-9492-40f22b0aea05"
+      - name: Verify checksums
+        run: |
+          echo "65483ce2507aab296c380311402683c6245b7df3  public/dossier.pdf" | sha1sum -c -
+          echo "003512bab66273783390f810dbfe4b79030734ea  src/pages/Dossier.tsx" | sha1sum -c -
+          echo "2771d2c7104eca7830ed19baa984ec2a496e430c  src/convex/newsletterEmail.ts" | sha1sum -c -
+          echo "5a4d732bbca7c82cb53e69382c54cbf5e3338e3a  src/components/NewsletterSignup.tsx" | sha1sum -c -
+          echo "dbb19ca0a363a16b4eec97a7cb5d12259d6e23b4  scripts/prerender-routes.ts" | sha1sum -c -
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/dossier.pdf src/pages/Dossier.tsx src/convex/newsletterEmail.ts src/components/NewsletterSignup.tsx scripts/prerender-routes.ts
+          git rm --ignore-unmatch .github/workflows/set-dossier.yml
+          git commit -m "docs: use Rita DeAngelo service record as the dossier PDF"
+          git push origin HEAD:main
