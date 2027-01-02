@@ -13,7 +13,7 @@ export default function Dossier() {
   usePageMeta({
     title: "Briefing Dossier — Star Force Base 1198",
     description:
-      "A declassified briefing on Star Force Base 1198: operational context, the Kai Meridian personnel file, and the graviton propulsion technology note.",
+      "A declassified briefing on Star Force Base 1198: operational context, the Kai Meridian service record, and a separate technical record on graviton propulsion.",
     canonical: "https://starforcebase1198.com/dossier",
   });
 
@@ -22,7 +22,7 @@ export default function Dossier() {
       <PageHero
         eyebrow="Declassified / Public Briefing"
         title="Star Force Base 1198 — Briefing Dossier"
-        lead="A short briefing for new personnel: the 30th-century frontier, a priority personnel file, and one technology note from the fleet archive."
+        lead="A short briefing for new personnel: the 30th-century frontier, the Kai Meridian service record, and a separate technical record on graviton propulsion."
         primary={{ label: "Get new briefings", href: "/#newsletter", variant: "primary" }}
         secondary={{ label: "Explore the archive", href: "/stories", variant: "ghost" }}
       />
@@ -38,7 +38,7 @@ export default function Dossier() {
                 <dt className="text-uf-muted text-xs uppercase tracking-[0.14em]">
                   Document ID
                 </dt>
-                <dd className="font-mono">SF-1198-CMD-004</dd>
+                <dd className="font-mono">SF-1198-CMD-004 · SF-1198-CMD-005</dd>
               </div>
               <div>
                 <dt className="text-uf-muted text-xs uppercase tracking-[0.14em]">
@@ -88,7 +88,7 @@ export default function Dossier() {
                 id="dossier-section-2"
                 className="text-base font-semibold uppercase tracking-[0.12em] text-[var(--uf-gold)]"
               >
-                Section 2 — Priority Personnel File
+                Section 2 — Service Record: Kai Meridian
               </h2>
               <dl className="mt-2 grid gap-1">
                 <div className="flex flex-wrap gap-2">
@@ -126,9 +126,13 @@ export default function Dossier() {
                 id="dossier-section-3"
                 className="text-base font-semibold uppercase tracking-[0.12em] text-[var(--uf-gold)]"
               >
-                Section 3 — Declassified Technology Note
+                Section 3 — Separate Record: Graviton Propulsion
               </h2>
-              <dl className="mt-2 grid gap-1">
+              <p className="mt-2 text-xs uppercase tracking-[0.14em] text-uf-muted">
+                Separate record · Document SF-1198-CMD-005 · File Type:
+                Technical Record
+              </p>
+              <dl className="mt-3 grid gap-1">
                 <div className="flex flex-wrap gap-2">
                   <dt className="text-uf-muted">Designation:</dt>
                   <dd className="font-semibold">Graviton Propulsion System</dd>
@@ -167,7 +171,7 @@ export default function Dossier() {
                 id="dossier-section-4"
                 className="text-base font-semibold uppercase tracking-[0.12em] text-[var(--uf-gold)]"
               >
-                Section 4 — Recommended Next Files
+                Section 4 — Next Dispatches
               </h2>
               <ul className="mt-2 grid gap-2 text-uf-muted">
                 <li>
@@ -216,7 +220,17 @@ export default function Dossier() {
               <a href="/dossier.pdf" download className="uf-btn uf-btn--ghost">
                 <span>
                   <Download className="mr-2 inline h-4 w-4" aria-hidden />
-                  Download PDF
+                  Service Record PDF
+                </span>
+              </a>
+              <a
+                href="/graviton-record.pdf"
+                download
+                className="uf-btn uf-btn--ghost"
+              >
+                <span>
+                  <Download className="mr-2 inline h-4 w-4" aria-hidden />
+                  Graviton Record PDF
                 </span>
               </a>
               <NeonButton variant="ghost" type="button" onClick={() => window.print()}>
