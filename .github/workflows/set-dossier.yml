@@ -1,0 +1,26 @@
+name: set-dossier
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Fetch PDFs and commit
+        run: |
+          set -euo pipefail
+          curl -fsSL "https://fabulous-hawk-161.convex.cloud/api/storage/9e648c23-6d1b-4fc3-b69e-75ddb675b196" -o public/dossier.pdf
+          curl -fsSL "https://fabulous-hawk-161.convex.cloud/api/storage/ff8a3b9f-b9c4-49fe-b87d-01456238eb2d" -o public/graviton-record.pdf
+          echo "8b9dbc1f20cf7a3bf7ed1082b69ca9d2f69a78ff  public/dossier.pdf" | sha1sum -c -
+          echo "7fc3a665b22753edb168b51d83530e4b33dcf62d  public/graviton-record.pdf" | sha1sum -c -
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/dossier.pdf public/graviton-record.pdf
+          git commit -m "docs: split graviton propulsion into separate technical record"
+          git rm --ignore-unmatch .github/workflows/set-dossier.yml
+          git commit -m "chore: remove temp workflow" || true
+          git push HEAD:main
