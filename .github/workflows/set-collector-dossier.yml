@@ -1,0 +1,15 @@
+name: set-collector-dossier
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Fetch updated files
+        run: |
+          curl -fsSL -o public/dossier.pdf "https://fabulous-hawk-161.convex.scloud/api/storage/19d799e8-49cd-44c1-be68-d4b3f431749c"
